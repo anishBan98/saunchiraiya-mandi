@@ -34,7 +34,7 @@ export function revealView(ctx) {
     <div class="flip" style="--rc:${info.colour}">
       <div class="flip-face flip-back">${cardBack(r)}</div>
       <div class="flip-face flip-front">
-        <div class="band">Saunchiraiya Mandi · ${info.en}</div>
+        <div class="band"><span class="bp">Saunchiraiya Mandi · </span>${info.en}</div>
         <div class="portrait">${avatarSVG(a, 112, { ring: info.colour })}${emblem(r, 46)}</div>
         <div class="nameplate"><h2>${roleName(r, a)}</h2></div>
         <div class="en">${info.road} · you start with ${rs(info.start)}</div>
@@ -43,6 +43,7 @@ export function revealView(ctx) {
       </div>
     </div>
     <div class="reveal-info">
+      <div class="brief-side"><b>${info.en}</b>${BRIEF[r]}<div class="kpi-chips">${KPI_NAMES[r].map((k, i) => `<span>${k} <b>${w[i]}%</b></span>`).join('')}</div></div>
       <div class="pin-chit"><span>Your rejoin PIN.<br>Keep it to yourself.</span><b>${you.pin}</b></div>
       ${readyBar(ctx, 'Pehli Ghanti!')}
     </div></div>`;

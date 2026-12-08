@@ -1365,3 +1365,41 @@ details.dis-wrap summary { font-size: .88rem; padding: .3rem 0; }
 .dis i { width: auto; height: auto; border-radius: 3px; background: none !important; font-family: var(--body); font-weight: 800; font-size: .84rem; line-height: 1; padding: .22rem .2rem .12rem; text-align: center; border: 1.5px solid currentColor; transform: rotate(-4deg); -webkit-mask-image: var(--inkmask); mask-image: var(--inkmask); -webkit-mask-size: 70px; mask-size: 70px; }
 .dis .h i { color: #1f6b3a; } .dis .m i { color: #a8161d; transform: rotate(3deg); } .dis .u i { color: #5e4a7a; }
 @media (min-width: 900px) { .dis > div { grid-template-columns: 50px minmax(0, 1fr); } .dis i { font-size: .86rem; width: auto; height: auto; } }
+
+/* Trade cards: the type scales with the card itself, so a name never runs past its border */
+.dk-c { container-type: inline-size; }
+.dk-front { padding: 9cqi 7cqi; gap: 2.5cqi; }
+.dk-emb { width: 54%; }
+.dk-front b { font-size: 12.6cqi; margin-top: 2cqi; word-break: keep-all; text-wrap: balance; }
+.dk-front small { font-size: 7.4cqi; letter-spacing: .12em; }
+.dk-front em { font-size: 10cqi; line-height: 1.22; }
+/* Tall phones: the four cards land on the table in two loose rows instead of one cramped fan */
+@media (orientation: portrait) and (max-width: 700px) {
+  .dk { top: 45%; }
+  .dk-c { width: min(42vw, 14.8vh, 200px);
+    transform: translate(-50%, -50%) translate(calc(var(--col) * var(--fan) * (min(42vw, 14.8vh, 200px) + 14px)), calc(var(--row) * var(--fan) * (min(42vw, 14.8vh, 200px) * 1.816 + 16px))) rotate(calc(var(--fan) * var(--tilt) + (1 - var(--fan)) * (var(--k) - 1.5) * 3deg)); }
+}
+
+/* Short landscape phones: the role card shrinks to fit the screen, and its brief moves beside it */
+.brief-side { display: none; }
+@media (orientation: landscape) and (max-height: 520px) {
+  .flip { width: min(40vw, calc((100dvh - 118px) * .635)); }
+  .flip-front .brief, .flip-front .kpi-chips, .flip-front .en { display: none; }
+  .flip-front .band { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .flip-front .band .bp { display: none; }
+  .brief-side { display: block; margin-bottom: .6rem; color: var(--light); font-size: .9rem; line-height: 1.38; }
+  .brief-side > b { display: block; font-family: var(--display); font-weight: 400; color: var(--gold-hi); font-size: 1.15rem; margin-bottom: .2rem; }
+  .brief-side .kpi-chips { margin-top: .45rem; }
+}
+/* Lobby: every name gets room to be read in full */
+.benches { grid-template-columns: repeat(auto-fill, minmax(96px, 1fr)) !important; }
+/* Aaj ka bhaav on small phones: six columns, no spill */
+@media (max-width: 400px) {
+  .bhaav { font-size: .76rem; }
+  .bhaav th { font-size: .54rem; letter-spacing: .03em; padding-left: .12rem; padding-right: .12rem; }
+  .bhaav td { padding: .38rem .12rem; }
+  .bhaav .c { gap: .25rem; font-size: .78rem; }
+  .bhaav .c .produce { width: 20px !important; height: 20px !important; }
+  .bhaav .p { font-size: .88rem; }
+}
+.brief-side .kpi-chips span { color: var(--light); } .brief-side .kpi-chips b { color: var(--gold-hi); }
