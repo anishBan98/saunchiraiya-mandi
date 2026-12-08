@@ -135,13 +135,17 @@ function produceOld(c, size = 30) {
 
 // ---------- The golden sparrow ----------
 // A cast-gold sparrow, sculpted and rendered in Blender (img/bird-*.webp). Width in CSS px.
-const BIRD_H = { sing: 0.70, hum: 0.573, silent: 0.554 };
+const BIRD_H = { sing: 0.642, hum: 0.59, silent: 0.558 };
 export function bird(size = 60, mood = 'sing', extra = '') {
   const m = BIRD_H[mood] ? mood : 'hum';
   return `<span class="bird bird-${m} ${extra}" style="--bw:${size}px" role="img" aria-label="The Saunchiraiya"><img src="img/bird-${m}.webp" alt="" width="${size}" height="${Math.round(size * BIRD_H[m])}" decoding="async" draggable="false">${m === 'sing' ? '<i class="note n1">♪</i><i class="note n2">♫</i>' : ''}</span>`;
 }
 
 // ---------- Clock tower with feathers ----------
+// The sparrow in flight: a four-frame wing beat from one sprite sheet.
+export function flyingBird(size = 80, extra = '') {
+  return `<span class="bird-fly ${extra}" style="--bw:${size}px" role="img" aria-label="The Saunchiraiya in flight"></span>`;
+}
 export function clockTower(feathers = 12, mood = 'hum', size = 170) {
   let f = '';
   for (let i = 0; i < 12; i++) {

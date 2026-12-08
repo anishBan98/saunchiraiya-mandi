@@ -5,7 +5,7 @@ import { avatarSVG, emblem, produce, bird, lantern, uiIcon, cardBack, towerImg, 
 import * as V from './phases.js';
 import { play, buzz, isMuted, setMuted } from './sfx.js';
 import { codex, coachStrip, closeIcon, backIcon, PHASE_ICON } from './guide.js';
-import { landingView, hubView } from './landing.js';
+import { landingView, hubView, startStory, stopStory, storyAct } from './landing.js';
 
 const app = document.getElementById('app');
 const toastEl = document.getElementById('toast');
@@ -106,7 +106,7 @@ async function act(a) {
 // ---------- UI plumbing ----------
 let toastT;
 function toast(msg, err = false) { toastEl.textContent = msg; toastEl.className = 'show' + (err ? ' err' : ''); clearTimeout(toastT); toastT = setTimeout(() => { toastEl.className = ''; }, 3200); }
-function go(screen) { S.screen = screen; S.guide = false; render(); window.scrollTo({ top: 0 }); if (screen === 'play') watchRooms(); if (screen === 'home') revealOnScroll(); }
+function go(screen) { S.screen = screen; S.guide = false; render(); window.scrollTo({ top: 0 }); if (screen === 'play') watchRooms(); }
 
 // Open-rooms board: refreshed while the Play screen is up.
 let roomsT = null;
@@ -120,15 +120,7 @@ async function watchRooms() {
   }
   roomsT = setTimeout(watchRooms, document.hidden ? 15000 : 6000);
 }
-// Landing page: sections drift in as they scroll into view.
-let io = null;
-function revealOnScroll() {
-  io?.disconnect();
-  const els = app.querySelectorAll('.landing .rv');
-  if (!('IntersectionObserver' in window) || matchMedia('(prefers-reduced-motion: reduce)').matches) { els.forEach((e) => e.classList.add('in')); return; }
-  io = new IntersectionObserver((es) => es.forEach((e) => { if (e.isIntersecting) { e.target.classList.add('in'); io.unobserve(e.target); } }), { rootMargin: '0px 0px -8% 0px', threshold: 0.12 });
-  els.forEach((e) => io.observe(e));
-}
+
 
 function banner(g) {
   const p = PHASES.find((x) => x.id === g.phase);
@@ -170,7 +162,7 @@ function render() {
   app.innerHTML = html;
   if (fKey) { const el = app.querySelector(`[data-bind="${CSS.escape(fKey)}"]`); if (el) { el.focus(); if (sel && el.type !== 'range' && el.type !== 'number') try { el.setSelectionRange(...sel); } catch {} } }
   tickTimer();
-  if (S.screen === 'home') revealOnScroll();
+  if (S.screen === 'home') startStory(app); else stopStory();
 }
 
 // ---------- Title screen ----------
@@ -385,6 +377,7 @@ async function onAct(t, a) {
     switch (a) {
       case 'home': forget(); S.needPin = false; go(S.screen === 'play' ? 'home' : 'play'); break;
       case 'goPlay': play('bell'); go('play'); break;
+      case 'lpCard': case 'lpBird': case 'lpJaanch': case 'lpPhase': { const snd = storyAct(a, t); if (snd) play(snd); break; }
       case 'goCreate': S.practice = false; go('create'); break;
       case 'joinOpen': S.joinCode = String(t.dataset.v || '').toUpperCase().slice(0, 4); S.needPin = false; go('join'); break;
       case 'start': case 'startFill': { S.busy = true; render(); const j = await api('start', { ...seatBody(), fill: a === 'startFill' }); S.busy = false; if (!onState(j)) render(); else play('bell'); break; }
