@@ -1340,3 +1340,7 @@ details.dis-wrap summary { font-size: .88rem; padding: .3rem 0; }
 .q-bird .bird img { filter: brightness(calc(1 - var(--p) * .25)) drop-shadow(0 6px 10px rgba(0,0,0,.6)); }
 .ts-bird .bird img, .h-bird .bird img { filter: drop-shadow(0 0 8px rgba(255,214,120,.55)) drop-shadow(0 4px 6px rgba(0,0,0,.5)); }
 @media (prefers-reduced-motion: reduce) { .bird-fly { animation: none; } .h-circler, .e-fly { display: none; } }
+
+/* a disabled save button always says why, in plain words, right above it */
+.why-blocked { margin: .2rem 0 .5rem; padding: .5rem .75rem; border-radius: 10px; font-size: .95rem; line-height: 1.3; color: #ffe2c6; background: rgba(154,27,36,.35); box-shadow: inset 3px 0 0 var(--lac); }
+.panel .why-blocked { color: var(--lac2); background: rgba(154,27,36,.1); }

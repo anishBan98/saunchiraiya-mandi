@@ -473,7 +473,7 @@ export class Match {
     const road = ROADS[P.role], pos = P.road.pos;
     if (pos === 0) return { ...road.entry };
     if (pos >= 1 && pos <= 3) {
-      const b = P.road.branch || branch;
+      const b = P.road.branch || (road.branches[branch] ? branch : null);
       if (!b) return { needBranch: true };
       return { ...road.branches[b].spaces[pos - 1], branch: b };
     }

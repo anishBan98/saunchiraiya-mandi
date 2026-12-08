@@ -19,7 +19,7 @@ const KPI_NAMES = { K: ['Return on capital', 'Sell-through', 'Quality fulfilment
 export function readyBar(ctx, label = 'I’m ready', note = '') {
   const { game, me } = ctx;
   const ready = game.ready[me.seat];
-  return `<div class="ready-bar"><div><div class="ready-dots" aria-label="who is ready">${game.ready.map((r, i) => `<i class="${r ? 'on' : ''}" title="${nick(ctx, i)}"></i>`).join('')}</div><div class="tiny muted">${note || 'The phase ends early when everyone is ready.'}</div></div>
+  return `<div class="ready-bar"><div><div class="ready-dots" aria-label="who is ready">${game.ready.map((r, i) => `<i class="${r ? 'on' : ''}" title="${nick(ctx, i)}"></i>`).join('')}</div><div class="tiny muted">${ctx.drafts._dirty && !ready ? 'Your changes are saved when you tap ready.' : note || 'The phase ends early when everyone is ready.'}</div></div>
     <button class="btn ${ready ? 'ghost' : 'gold'}" data-act="ready" data-v="${ready ? 0 : 1}">${ready ? 'Wait, not yet' : label}</button></div>`;
 }
 
@@ -29,7 +29,7 @@ export function revealView(ctx) {
   const a = av(room.seats[me.seat].avatar);
   const r = me.role, info = ROLE_INFO[r];
   const w = BENCH[r].w;
-  return `<div class="deal ${ctx.drafts.curtainOpen ? 'open' : ''}" data-stage>
+  return `<div data-role="${r}" class="deal ${ctx.drafts.curtainOpen ? 'open' : ''}" data-stage>
     <div class="deal-k">Nathu deals the trades</div>
     <div class="flip" style="--rc:${info.colour}">
       <div class="flip-face flip-back">${cardBack(r)}</div>
@@ -155,7 +155,8 @@ export function planPanel(ctx) {
     ${rows}
     <div class="totals"><div><div class="label">Units</div><b class="${over ? 'bad' : ''}">${units} / ${me.capacity}</b></div><div><div class="label">Cost</div><b class="${broke ? 'bad' : ''}">${rs(cost)}</b></div><div><div class="label">Cash</div><b>${rs(me.cash + refund)}</b></div></div>
     ${dis({ h: [`Tomorrow’s forecast across your crops: ${fcSum} units wanted (walk-ins plus the Grahak), before NPC lots.`], m: [units > fcSum * 0.85 ? 'You are growing close to (or above) everything the market wants. Unsold units cost yard fees or spoil.' : '', sum(me.portfolio.filter((c) => COMMS[c].shelf <= 1), (c) => drafts.plan[c].qty) ? 'Milk and marigold keep one day: they must sell tomorrow.' : ''].filter(Boolean), u: ['How many NPC lots arrive, and what the Dukaandaar will bid.'] })}
-    <button class="btn primary block" data-act="savePlan" ${over || broke ? 'disabled' : ''}>${committed ? 'Change the plan' : 'Commit and pay'}</button></div>`;
+    ${over ? `<p class="why-blocked">${units - me.capacity} units more than your fields hold (${me.capacity}). Grow less of something.</p>` : broke ? '<p class="why-blocked">This harvest costs more cash than you have. Grow less, or a cheaper grade.</p>' : ''}
+    <button class="btn primary block" data-act="savePlan" data-why="${over ? 'Grow fewer units.' : 'Grow less to fit your cash.'}" ${over || broke ? 'disabled' : ''}>${committed ? 'Change the plan' : 'Commit and pay'}</button></div>`;
 }
 
 function maalikPlan(ctx) {
@@ -164,12 +165,12 @@ function maalikPlan(ctx) {
   const lots = game.lots.filter((l) => !l.npc);
   const feeDis = { L: { h: ['Walk-in crowds +20% tomorrow: more units reach final buyers.'], m: ['You earn 4% instead of 6% on each sale.'], u: ['Whether there is enough stock on the shelves to meet the crowd.'] }, S: { h: ['The safe middle: no change to footfall.'], m: [], u: ['Whether tomorrow is a glut or a scarce day.'] }, H: { h: ['8% on every sale tomorrow.'], m: ['Walk-in crowds −20%: Throughput and the Dukaandaars’ sales fall.'], u: ['On a scarce day the shelves empty anyway, so a high fee costs little.'] } };
   return `<div class="fade-in">
-    <div class="panel">${corners()}<div class="kicker">Kacheri Haveli</div><h3>${emblem('M', 26)} Tomorrow’s fee</h3>
+    ${game.day >= game.days ? '' : `    <div class="panel">${corners()}<div class="kicker">Kacheri Haveli</div><h3>${emblem('M', 26)} Tomorrow’s fee</h3>
       <div class="choices" style="margin:.4rem 0">${['L', 'S', 'H'].map((f) => `<button class="choice" data-seg="fee" data-v="${f}" aria-pressed="${drafts.fee === f}"><b>${FEES[f] * 100}%</b><span>${{ L: 'Low · crowd +20%', S: 'Standard', H: 'High · crowd −20%' }[f]}</span></button>`).join('')}</div>
       ${dis(feeDis[drafts.fee])}
       <button class="btn primary block" data-act="saveFee">Set tomorrow’s fee</button>
       <div class="tiny muted" style="margin-top:.3rem">Currently set for tomorrow: <b>${{ L: 'Low', S: 'Standard', H: 'High' }[me.nextFee]}</b>. ${game.day + 1 === game.peakDay ? 'Tomorrow is Mela day.' : ''}</div>
-    </div>
+    </div>`}
     <div class="panel">${corners()}<div class="kicker">Jaanch · ${me.jaanchLeft} left today</div><h3>Inspect a lot</h3>
       <p class="small muted">Every result is public at once. A jaanch can only hurt a cheat; an honest seller is shown to be honest.</p>
       ${lots.map((l) => `<div class="lot">${produce(l.comm, 38)}<div><div class="title">${l.qty} ${cname(l.comm)} ${grade(l.decl)} ${l.seal ? seal(22) : ''}</div><div class="meta">${nick(ctx, l.seller)}${l.yard ? ' · yard stock' : ''} · bhaav ${rs(ref(game, l.comm, l.decl))}</div></div>
@@ -205,7 +206,8 @@ function grahakPlan(ctx) {
       ${list || '<div class="slip">No lines yet. Add essentials from your basket card.</div>'}</div>
     <div class="totals"><div><div class="label">Units</div><b class="${qty > me.limit ? 'bad' : ''}">${qty} / ${me.limit}</b></div><div><div class="label">If all fill at max</div><b class="${exp > me.cash ? 'bad' : ''}">${rs(exp)}</b></div><div><div class="label">Purse</div><b>${rs(me.cash)}</b></div></div>
     ${dis({ h: [avg > 1.08 ? 'High maximums fill almost every line.' : 'Lean maximums keep more of your purse.'], m: [avg > 1.12 ? 'Sellers learn to ask high when you pay high.' : avg < 0.95 ? 'Maximums below the bhaav often leave lines empty.' : ''].filter(Boolean), u: ['What the Dukaandaar and the godown will ask.'] })}
-    <button class="btn primary block" data-act="saveWanted" ${qty > me.limit || exp > me.cash ? 'disabled' : ''}>Pin the wanted list</button>
+    ${qty > me.limit ? `<p class="why-blocked">That is ${qty - me.limit} unit${qty - me.limit > 1 ? 's' : ''} over today’s limit of ${me.limit}. Trim a line to pin the list.</p>` : exp > me.cash ? `<p class="why-blocked">If every line filled at your maximum it would cost more than your purse. Lower a maximum or a quantity.</p>` : ''}
+    <button class="btn primary block" data-act="saveWanted" data-why="${qty > me.limit ? `Trim ${qty - me.limit} units to fit today’s limit.` : 'Lower a maximum to fit your purse.'}" ${qty > me.limit || exp > me.cash ? 'disabled' : ''}>Pin the wanted list</button>
     ${readyBar(ctx)}</div>`;
 }
 
@@ -247,7 +249,8 @@ export function boliView(ctx) {
   return `<div class="fade-in"><div class="panel">${corners()}<div class="kicker">Boli Chowk · sealed bids</div><h3>${emblem('D', 26)} Your bid slips</h3>
     <p class="small muted">Highest bids fill first, each paying its own price. Bids under the hidden reserve don’t fill.</p>${slips}</div>
     <div class="totals"><div><div class="label">Units</div><b class="${tq > free ? 'bad' : ''}">${tq} / ${free} free</b></div><div><div class="label">Total</div><b class="${tv > me.cash ? 'bad' : ''}">${rs(tv)}</b></div><div><div class="label">Cash</div><b>${rs(me.cash)}</b></div></div>
-    <button class="btn primary block" data-act="saveBids" ${tq > free || tv > me.cash ? 'disabled' : ''}>${seal(26, '✉')} ${sealed ? 'Reseal my bids' : 'Seal my bids'}</button>
+    ${tq > free ? `<p class="why-blocked">You are bidding for ${tq - free} units more than your shop can store. Take some off.</p>` : tv > me.cash ? '<p class="why-blocked">If every bid filled it would cost more than your cash. Lower a price or the units.</p>' : ''}
+    <button class="btn primary block" data-act="saveBids" data-why="${tq > free ? 'Bid for fewer units.' : 'Lower a bid to fit your cash.'}" ${tq > free || tv > me.cash ? 'disabled' : ''}>${seal(26, '✉')} ${sealed ? 'Reseal my bids' : 'Seal my bids'}</button>
     ${sealed ? `<p class="tiny muted" style="text-align:center">Sealed: ${me.bids.length} slip${me.bids.length > 1 ? 's' : ''}, ${rs(sum(me.bids, (b) => b.qty * b.price))}.</p>` : ''}
     ${readyBar(ctx)}</div>`;
 }
@@ -264,6 +267,7 @@ export function bazaarView(ctx) {
 function wantedBoard(ctx, stockFn, label) {
   const { game, drafts } = ctx;
   drafts.asks ||= Object.fromEntries((ctx.me.asks || []).map((a) => [a.lineId, { qty: a.qty, price: a.price }]));
+  const canAsk = game.wanted.some((l) => stockFn(l) > 0);
   return `<div class="board-wood"><h3>Grahak’s wanted list</h3>
     ${game.wanted.map((l) => {
       const have = stockFn(l);
@@ -272,7 +276,8 @@ function wantedBoard(ctx, stockFn, label) {
       return `<div class="slip"><div class="row between"><div class="row">${produce(l.comm, 30)}<b>${l.qty} ${cname(l.comm)}</b> <span class="tiny">min</span> ${grade(l.min)}</div><span class="tiny muted">${label} ${have}</span></div>
         ${have > 0 ? `<div class="row between" style="margin:.3rem 0"><span class="label" style="margin:0">Ask for</span>${stepper(`asks.${l.id}.qty`, d.qty, 0, Math.min(have, l.qty), 1)}</div>${d.qty ? priceSlider(`asks.${l.id}.price`, d.price, lo, hi, Math.round(ref(game, l.comm, l.min))) : ''}` : '<div class="tiny muted">No stock at this grade to back an ask.</div>'}</div>`;
     }).join('') || '<div class="slip">The Grahak posted nothing today.</div>'}
-    ${game.wanted.length ? `<button class="btn gold block" data-act="saveAsks">Pin my asks</button>${ctx.me.asks?.length ? `<p class="tiny" style="color:#ffe7b5;text-align:center">Pinned: ${ctx.me.asks.length} ask${ctx.me.asks.length > 1 ? 's' : ''}.</p>` : ''}` : ''}</div>`;
+    ${game.wanted.length && !canAsk ? '<p class="tiny" style="color:#ffe7b5;text-align:center">Nothing you hold matches this list today, so there is nothing to ask. Tap ready.</p>' : ''}
+    ${canAsk ? `<button class="btn gold block" data-act="saveAsks">Pin my asks</button>${ctx.me.asks?.length ? `<p class="tiny" style="color:#ffe7b5;text-align:center">Pinned: ${ctx.me.asks.length} ask${ctx.me.asks.length > 1 ? 's' : ''}.</p>` : ''}` : ''}</div>`;
 }
 
 function dukaanBazaar(ctx) {
