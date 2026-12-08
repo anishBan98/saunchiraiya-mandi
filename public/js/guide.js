@@ -1,65 +1,75 @@
-// The illustrated primer on the gate screen, and the in-game "?" sheet.
+// The Codex: the mandi's own little book of how things work. Opened from the title screen or in game.
+// Also the in-game coach strip ("Abhi kya karein").
 import { ROLE_INFO, PHASES, BENCH, AVATARS } from './data.js';
-import { emblem, produce, bird, clockTower, seal, ROLE_COL } from './art.js';
+import { emblem, produce, bird, uiIcon, towerImg } from './art.js';
 import { COACH } from './coach.js';
 import { grade, roleName } from './ui.js';
 
-const PANELS = [
-  {
-    k: 'Ek', t: 'The bird has stopped singing',
-    art: () => clockTower(5, 'silent', 120),
-    p: 'On the Ghanta Ghar sits a golden sparrow. The old story says she sings only while the mandi’s scales are true. Lately, too many lots have been called Grade A that were nothing of the sort.',
-  },
-  {
-    k: 'Do', t: 'Four trades, one market',
-    art: () => `<div class="pp-roles">${['K', 'D', 'G', 'M'].map((r) => `<div>${emblem(r, 44)}<b style="color:${ROLE_COL[r]}">${ROLE_INFO[r].name}</b></div>`).join('')}</div>`,
-    p: 'Kisans grow. Dukaandaars buy at the Boli and sell from their shops. The Grahak feeds a household on a fixed purse. The Mandi Maalik sets the fee, runs the godown and inspects. Roles are dealt at random.',
-  },
-  {
-    k: 'Teen', t: 'Say a grade. Mean it, or don’t.',
-    art: () => `<div class="pp-lots">${produce('tomato', 46)}<div class="pp-chit">said ${grade('A')}</div><div class="pp-arrow">→</div><div class="pp-chit back">was ${grade('B')}</div></div>`,
-    p: 'A Kisan declares each lot’s grade and nobody else sees the truth. The Maalik can spend a jaanch to look. Whatever slips through is turned over on the last night, and every bluff found then costs the bluffer.',
-  },
-  {
-    k: 'Chaar', t: 'Sealed bids, pinned slips',
-    art: () => `<div class="pp-lots">${seal(56, '₹')}<div class="pp-slip"><b>14 Tomato</b> ${grade('B')}<span>max ₹ hidden</span></div></div>`,
-    p: 'At the Boli the shops seal bids in red lac, and the highest price fills first. In the Bazaar the Grahak’s wanted slips are pinned up and the lowest ask wins them. Walk-in shoppers buy whatever is left.',
-  },
-  {
-    k: 'Paanch', t: 'Your score, not your cash',
-    art: () => `<div class="pp-bars">${[['Return', 82], ['Sell-through', 64], ['Quality', 96]].map(([n, w]) => `<div><span>${n}</span><i style="width:${w}%"></i></div>`).join('')}</div>`,
-    p: 'Each role is judged on its own three numbers against the town’s benchmark, so a careful Grahak can beat a rich Dukaandaar. The best score after the Hisaab-kitaab takes the season.',
-  },
-  {
-    k: 'Chhe', t: 'Six days. Then the ledger.',
-    art: () => `<div class="pp-days">${PHASES.map((p, i) => `<div style="--i:${i}"><b>${p.name}</b><span>${p.en}</span></div>`).join('')}</div>`,
-    p: 'Every market day runs through six short phases, and everyone plays at once. A full season is six days, about an hour. Leave mid-game and your seat waits for you, or a bot keeps your stall open.',
-  },
-];
+export const PHASE_ICON = { khabar: 'megaphone', taiyaari: 'scroll', boli: 'bell', bazaar: 'bags', kaamkaaj: 'package', hisaab: 'ledger' };
+const PHASE_LINE = {
+  khabar: 'Dhapu Bua reads the day’s news on the loudspeaker: today’s bhaav, what the town wants, what is arriving.',
+  taiyaari: 'Kisans declare grades and hidden reserves. The Grahak pins a wanted list. The Maalik sets tomorrow’s fee and can inspect.',
+  boli: 'Dukaandaars seal bids for the lots in red lac. Highest price fills first, each paying its own bid.',
+  bazaar: 'Shops and the godown pin asks against the Grahak’s list. Walk-in shoppers then buy what is left on the shelves.',
+  kaamkaaj: 'Spend on one space of your trade’s road, or keep the cash. Everyone sees which way you fork.',
+  hisaab: 'The day is settled into your bahi, and the leaderboard moves.',
+};
+const SCORE_NAMES = { K: ['Return on capital', 'Sell-through', 'Quality'], D: ['Return on capital', 'Inventory', 'Customers'], G: ['Basket', 'Value for money', 'Savings'], M: ['Return on fund', 'Throughput', 'Market trust'] };
+const TRADE_LINE = {
+  K: 'Grows the goods and brings one lot per crop to the Boli each morning. Only the Kisan knows its true grade.',
+  D: 'Buys lots at the sealed Boli and sells from a dukaan in Rangeen Bazaar. Stock that sits too long rots.',
+  G: 'Feeds a household on a fixed purse. Posts a wanted list each morning with a hidden top price.',
+  M: 'Keeps the mandi. Sets the fee, runs the godown, and spends jaanch to inspect lots and shelves.',
+};
 
-export function primer() {
-  return `<section class="primer" aria-label="How the mandi works">
-    <div class="primer-head"><h3>Kaise khelein</h3><span class="tiny muted">swipe →</span></div>
-    <div class="primer-track" data-primer>${PANELS.map((x, i) => `<article class="pp" style="--tilt:${i % 2 ? 0.6 : -0.6}deg">
-      <div class="pp-k">${x.k}</div><div class="pp-art">${x.art()}</div><h4>${x.t}</h4><p>${x.p}</p></article>`).join('')}</div>
-    <div class="primer-dots">${PANELS.map((_, i) => `<i data-pdot="${i}" class="${i ? '' : 'on'}"></i>`).join('')}</div>
-  </section>`;
+function pages(ctx) {
+  const list = [];
+  if (ctx) {
+    const r = ctx.me.role; const info = ROLE_INFO[r]; const now = ctx.game.phase;
+    const a = AVATARS.find((x) => x.id === ctx.room.seats[ctx.me.seat]?.avatar);
+    list.push({ id: 'trade', tab: 'Your trade', html: `<div class="codex-role" style="--rc:${info.colour}">${emblem(r, 52)}<div><b>${roleName(r, a)}</b><span>${TRADE_LINE[r]}</span></div></div>
+      <p>You are judged on ${SCORE_NAMES[r].map((n, i) => `<b>${n}</b> (${BENCH[r].w[i]}%)`).join(', ')}, each against the town’s benchmark. Cash matters only through those three numbers.</p>
+      <ol class="codex-steps">${PHASES.map((p) => { const c = COACH[r][p.id]; return `<li class="${p.id === now ? 'now' : ''}"><span class="rm">${uiIcon(PHASE_ICON[p.id], 22)}</span><div><b>${p.name}</b><span class="en">${p.en}</span><p>${c[0]}</p><div class="tip">${c[1]}</div></div></li>`; }).join('')}</ol>` });
+  }
+  list.push({ id: 'story', tab: 'The story', html: `<div class="codex-art"><img class="full" src="img/keyart-scene.webp" alt=""></div>
+    <h3>The bird has stopped singing</h3>
+    <p>Saunchiraiya is a mandi town where the desert road from Rajasthan meets the Ganga plains of Awadh. On top of the Ghanta Ghar sits a golden sparrow. The old folk say she sings only while the mandi’s scales are true.</p>
+    <p>This season too many lots called Grade A turned out to be nothing of the sort, and she has gone quiet. Six market days decide whether she sings again, and which trader the town remembers.</p>` });
+  list.push({ id: 'day', tab: 'A market day', html: `<h3>Six short phases, everyone at once</h3><p>Nobody waits for a turn. Each phase has a timer, and it ends early once every player taps ready.</p>
+    <ol class="codex-steps">${PHASES.map((p) => `<li><span class="rm">${uiIcon(PHASE_ICON[p.id], 22)}</span><div><b>${p.name}</b><span class="en">${p.en}</span><p>${PHASE_LINE[p.id]}</p></div></li>`).join('')}</ol>` });
+  list.push({ id: 'trades', tab: 'The four trades', html: `<div class="codex-art"><img class="cast" src="img/cast/lineup.webp" alt=""></div>
+    <h3>Roles are dealt at random</h3><div class="codex-roles">${['K', 'D', 'G', 'M'].map((r) => `<div class="codex-role" style="--rc:${ROLE_INFO[r].colour}">${emblem(r, 52)}<div><b>${ROLE_INFO[r].name}</b><span>${TRADE_LINE[r]}</span></div></div>`).join('')}</div>
+    <p style="margin-top:.8rem">Five players add a second Dukaandaar, six add a second Kisan. Empty seats can be filled by bots who play every trade properly.</p>` });
+  list.push({ id: 'grades', tab: 'Grades and bluffs', html: `<h3>Say a grade. Mean it, or don’t.</h3>
+    <div class="example">${produce('tomato', 44)} <span>declared</span> ${grade('A')} <span class="vs">but truly</span> ${grade('B', 'true')}</div>
+    <p>A Grade A lot sells for 1.2 times the day’s bhaav, Grade C for 0.8. Only the Kisan sees the true grade. Everyone else sees what was declared.</p>
+    <p>The Maalik can spend a jaanch to inspect any lot or any shop shelf. A cheat caught in a jaanch is fined in front of the whole mandi. Bluffs that slip through are turned over one by one on the last night, and every one of them costs the bluffer.</p>
+    <p>Every price, bid and ask has to sit between 60% and 125% of the day’s bhaav.</p>` });
+  list.push({ id: 'score', tab: 'Winning', html: `<div class="codex-art">${towerImg(130)}</div>
+    <h3>Your score, not your cash</h3>
+    <p>Each trade has three numbers, judged against the town’s benchmark. Hit the benchmark on all three and you score 100. A careful Grahak can beat a rich Dukaandaar.</p>
+    <p>After the sixth day comes the Hisaab-kitaab, the Night of the Ledger. Hidden grades are revealed, the leaderboard settles, and the golden sparrow decides whether to sing.</p>
+    <p>Leave mid-game and your stall waits for you. Rejoin from any device with your four-digit PIN. If you stay away, a bot keeps your shop open.</p>` });
+  return list;
 }
+
+export function codex(state, ctx) {
+  const list = pages(ctx);
+  const i = Math.max(0, list.findIndex((p) => p.id === state.page));
+  const p = list[i];
+  return `<div class="sheet-scrim" data-act="closeGuide"></div><aside class="codex" role="dialog" aria-modal="true" aria-label="How the mandi works">
+    <header class="codex-head">${uiIcon('scroll', 36)}<div><small>${ctx ? 'Mandi ki kitaab' : 'Kaise khelein'}</small><b>${ctx ? 'The guide' : 'How the mandi works'}</b></div><button class="x" data-act="closeGuide" aria-label="Close">${closeIcon()}</button></header>
+    <nav class="codex-tabs" role="tablist">${list.map((x) => `<button role="tab" data-act="codexPage" data-v="${x.id}" aria-selected="${x.id === p.id}">${x.tab}</button>`).join('')}</nav>
+    <div class="codex-page" data-codex-page>${p.html}</div>
+    <footer class="codex-nav">${i > 0 ? `<button class="btn small ghost" data-act="codexPage" data-v="${list[i - 1].id}">Previous</button>` : '<span></span>'}<span class="pg">${i + 1} of ${list.length}</span>${i < list.length - 1 ? `<button class="btn small gold" data-act="codexPage" data-v="${list[i + 1].id}">Next</button>` : `<button class="btn small primary" data-act="closeGuide">${ctx ? 'Back to the mandi' : 'Got it'}</button>`}</footer>
+  </aside>`;
+}
+
+export function closeIcon() { return '<svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M4 4 L16 16 M16 4 L4 16"/></svg>'; }
+export function backIcon() { return '<svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M12.5 4 L6.5 10 L12.5 16"/></svg>'; }
 
 export function coachStrip(ctx) {
   const ph = ctx.game.phase; const c = COACH[ctx.me.role]?.[ph];
   if (!c) return '';
-  return `<div class="coach"><div class="coach-ico">${bird(34, 'hum')}</div><div><div class="coach-k">Abhi kya karein</div><div class="coach-do">${c[0]}</div><div class="coach-tip">${c[1]}</div></div><button class="coach-q" data-act="guide" aria-label="Open the guide">?</button></div>`;
-}
-
-export function guideSheet(ctx) {
-  const r = ctx.me.role; const info = ROLE_INFO[r];
-  const a = ctx.room.seats[ctx.me.seat]; const now = ctx.game.phase;
-  const names = { K: ['Return on capital', 'Sell-through', 'Quality'], D: ['Return on capital', 'Inventory', 'Customers'], G: ['Basket', 'Value for money', 'Savings'], M: ['Return on fund', 'Throughput', 'Market trust'] }[r];
-  return `<div class="sheet-scrim" data-act="closeGuide"></div><aside class="guide" role="dialog" aria-label="Guide">
-    <div class="guide-head" style="--rc:${info.colour}">${emblem(r, 40, '#fff1cf')}<div><div class="tiny">Your trade</div><b>${roleName(r, AVATARS.find((x) => x.id === a?.avatar))}</b></div><button class="x" data-act="closeGuide" aria-label="Close">✕</button></div>
-    <p class="small">You are scored on ${names.map((n, i) => `<b>${n}</b> ${BENCH[r].w[i]}%`).join(', ')}. Your score against the benchmark matters, not your cash.</p>
-    <ol class="guide-phases">${PHASES.map((p) => { const c = COACH[r][p.id]; return `<li class="${p.id === now ? 'now' : ''}"><b>${p.name}</b> <span class="tiny muted">${p.en}</span><div>${c[0]}</div><div class="tip">${c[1]}</div></li>`; }).join('')}</ol>
-    <p class="tiny muted">Grades: A sells at 1.2× bhaav, B at 1×, C at 0.8×. Every price must sit between 60% and 125% of the day’s bhaav.</p>
-  </aside>`;
+  return `<div class="coach"><div class="coach-ico">${bird(40, 'hum')}</div><div><div class="coach-k">Abhi kya karein</div><div class="coach-do">${c[0]}</div><div class="coach-tip">${c[1]}</div></div><button class="coach-q" data-act="guide" aria-label="Open the guide">?</button></div>`;
 }

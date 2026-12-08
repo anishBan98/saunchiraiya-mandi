@@ -49,6 +49,10 @@ Node 18 or newer. No dependencies.
 
 Fonts are Yatra One, Rozha One and Mukta (SIL Open Font License), self-hosted in `public/fonts`.
 
+The wordmark in `public/img/wordmark.svg` is outlined lettering built from Rozha One and Yatra One, with a gilt sparrow in place of the dot on the i. The painted board, cast, tower, card backs and road stones come from the game's Canva art, cut out with rembg. Produce and interface icons are Microsoft Fluent Emoji 3D (MIT licence), some tinted gold.
+
+The layout adapts to the screen: a single column on phones, a wider column on tablets, a table view with the live board and leaderboard beside the phase on laptops, and a slimmed-down HUD when a phone is held sideways.
+
 ## Balance notes
 
 The values in `data.js` marked as tuned differ from Design v2.0. In a 20-season bot simulation, role averages land at about Grahak 106, Dukaandaar 95, Kisan 85 and Maalik 69. The Maalik bot is the weakest player, so human Maaliks will score higher, but the role still needs another tuning pass with real playtest data. See `TUNING.md`.

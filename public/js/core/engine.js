@@ -490,6 +490,8 @@ export class Match {
       case 'cold2': P.cold += 30; P.storage += 30; break;
       case 'shed1': case 'shed2': P.storage += 25; break;
       case 'ration': P.limit = 40; break;
+      case 'weekly': P.limit += 10; break;
+      case 'family': P.cash += 1500; this.report(this.gSeat, 'Your family sent ₹1,500 from the village.', 'good'); break;
       case 'vigil': P.jaanchPerDay += 1; break;
       case 'gext': this.godown.cap += 40; break;
     }
@@ -658,25 +660,30 @@ export class Match {
         || (this.P[b.seat].road.owned.includes('loyalty') ? 1 : 0) - (this.P[a.seat].road.owned.includes('loyalty') ? 1 : 0)
         || (filledToday[a.seat] || 0) - (filledToday[b.seat] || 0)
         || ((a.seat - rot + this.n) % this.n) - ((b.seat - rot + this.n) % this.n));
+      const tester = G.road.owned.includes('tester');
+      const caughtSeats = tester ? new Set(this.jaanchLog.filter((j) => j.caught).map((j) => j.seat)) : null;
+      const haggle = G.road.owned.includes('round2') ? 0.95 : 1;
       for (const x of asks) {
         let need = l.qty - l.filled; if (need <= 0) break;
         if (x.price > l.max) continue;
+        if (tester && caughtSeats.has(x.seat)) continue;
         const isG = x.seat === this.mSeat;
         const stock = isG ? this.godown.stock : this.P[x.seat].stock;
-        const affordable = Math.floor(Math.max(0, G.cash) / x.price);
+        const pay = Math.round(x.price * haggle);
+        const affordable = Math.floor(Math.max(0, G.cash) / pay);
         const q = Math.min(need, x.qty, affordable);
         if (q <= 0) continue;
         const got = this.takeUnits(stock, (b) => b.comm === l.comm && gi(b.decl) >= gi(l.min) && (!isG || gStockReady(b)), q);
         const n = sum(got, (b) => b.qty);
         if (!n) continue;
-        const amount = n * x.price;
+        const amount = n * pay;
         G.cash -= amount; G.stats.spent += amount;
         this.P[x.seat].cash += amount;
         if (isG) { M.stats.gSell += amount; } else { this.P[x.seat].stats.revenue = (this.P[x.seat].stats.revenue || 0) + amount; }
         this.feeOn(amount, x.seat, isG);
         for (const b of got) {
-          const s = this.recordSale({ seller: x.seat, buyer: this.gSeat, comm: l.comm, qty: b.qty, value: b.qty * x.price, decl: b.decl, trueG: b.trueG, channel: 'wanted', upBy: b.upBy ?? null, godown: isG });
-          G.pantry.push({ comm: l.comm, qty: b.qty, day: this.day, decl: b.decl, trueG: b.trueG, price: x.price, refTrue: this.ref(l.comm, b.trueG), refDecl: this.ref(l.comm, b.decl), saleId: s.id });
+          const s = this.recordSale({ seller: x.seat, buyer: this.gSeat, comm: l.comm, qty: b.qty, value: b.qty * pay, decl: b.decl, trueG: b.trueG, channel: 'wanted', upBy: b.upBy ?? null, godown: isG });
+          G.pantry.push({ comm: l.comm, qty: b.qty, day: this.day, decl: b.decl, trueG: b.trueG, price: pay, refTrue: this.ref(l.comm, b.trueG), refDecl: this.ref(l.comm, b.decl), saleId: s.id });
           if (!isG) this.markFinal(this.P[x.seat], b);
         }
         l.filled += n; filledToday[x.seat] = (filledToday[x.seat] || 0) + n;
@@ -789,6 +796,7 @@ export class Match {
     for (const s of this.dIdx) { const D = this.P[s]; const u = sum(D.stock, (b) => b.qty); const c = 2 * u; D.cash -= c; D.stats.storage = (D.stats.storage || 0) + c; }
     const gu = sum(this.godown.stock, (b) => b.qty); M.cash -= 2 * gu; M.stats.gStore = (M.stats.gStore || 0) + 2 * gu;
     M.cash -= UPKEEP; M.stats.upkeep += UPKEEP;
+    if (M.road.owned.includes('pcold')) { M.cash += 250; M.stats.fees += 250; this.report(this.mSeat, 'Cold-room rent: ₹250.', 'good'); }
     if (M.dayStart) {
       const f = M.stats.fees - M.dayStart.fees, gb = M.stats.gBuy - M.dayStart.gBuy, gs = M.stats.gSell - M.dayStart.gSell;
       this.report(this.mSeat, `Fees collected today: ₹${f.toLocaleString('en-IN')} at ${{ L: 'Low 4%', S: 'Standard 6%', H: 'High 8%' }[this.fee]}.`, f > 0 ? 'good' : 'n');
