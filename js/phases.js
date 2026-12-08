@@ -121,7 +121,7 @@ function kisanPlan(ctx) {
         <div class="row between"><span class="label" style="margin:0">Declare as</span>${seg(`lots.${l.id}.decl`, d.decl, GRADES.map((g) => ({ v: g, l: g })), (g) => (me.certified && gi(g) > gi(l.trueG)) || (!!l.jaanch && g !== l.decl))}</div>
         <div><span class="label">Hidden reserve per unit</span>${priceSlider(`lots.${l.id}.reserve`, d.reserve, lo, hi, Math.round(ref(game, l.comm, d.decl)))}</div>
         ${lotDIS(ctx, l, d)}
-      </div>${l.jaanch ? `<span class="stamp ${l.jaanch} ${ctx.fresh?.(l.id) ? 'fresh' : ''}">${l.jaanch === 'ok' ? 'JAANCH ✓' : 'PAKDA GAYA'}</span>` : ''}</div>`;
+      </div>${l.jaanch ? `<span class="stamp ${l.jaanch} ${ctx.fresh?.(l.id) ? 'fresh' : ''}">${l.jaanch === 'ok' ? 'KHARA' : 'PAKDA GAYA'}</span>` : ''}</div>`;
   }).join('') || `<div class="empty-note">No lots today.</div>`;
   return `<div class="fade-in">
     <div class="panel">${corners()}<div class="kicker">Boli Chowk</div><h3>${emblem('K', 26)} Your lots</h3>
@@ -174,7 +174,7 @@ function maalikPlan(ctx) {
     <div class="panel">${corners()}<div class="kicker">Jaanch · ${me.jaanchLeft} left today</div><h3>Inspect a lot</h3>
       <p class="small muted">Every result is public at once. A jaanch can only hurt a cheat; an honest seller is shown to be honest.</p>
       ${lots.map((l) => `<div class="lot">${produce(l.comm, 38)}<div><div class="title">${l.qty} ${cname(l.comm)} ${grade(l.decl)} ${l.seal ? seal(22) : ''}</div><div class="meta">${nick(ctx, l.seller)}${l.yard ? ' · yard stock' : ''} · bhaav ${rs(ref(game, l.comm, l.decl))}</div></div>
-        <div>${l.jaanch ? `<span class="stamp ${l.jaanch}" style="position:static">${l.jaanch === 'ok' ? '✓ honest' : '✕ caught'}</span>` : `<button class="btn small" data-act="jaanchLot" data-id="${l.id}" ${me.jaanchLeft <= 0 || l.seal ? 'disabled' : ''}>Jaanch</button>`}</div></div>`).join('') || '<div class="empty-note">No player lots this morning.</div>'}
+        <div>${l.jaanch ? `<span class="stamp ${l.jaanch}" style="position:static">${l.jaanch === 'ok' ? 'KHARA' : 'KHOTA'}</span>` : `<button class="btn small" data-act="jaanchLot" data-id="${l.id}" ${me.jaanchLeft <= 0 || l.seal ? 'disabled' : ''}>Jaanch</button>`}</div></div>`).join('') || '<div class="empty-note">No player lots this morning.</div>'}
       ${lots.some((l) => l.seal) ? '<div class="tiny muted">Lots with the Saunchiraiya seal come from a Certified farm and cannot be misgraded.</div>' : ''}
     </div>
     ${readyBar(ctx)}</div>`;
@@ -221,7 +221,7 @@ function dukaanPlan(ctx) {
 function lotsPublic(ctx, lots) {
   return lots.map((l) => `<div class="lot ${l.seller === ctx.me.seat ? 'mine' : ''}">${produce(l.comm, 38)}<div><div class="title">${l.qty} ${cname(l.comm)} ${grade(l.decl)} ${l.seal ? `<span class="sealbadge" title="Saunchiraiya seal">${seal(22)}</span>` : ''}</div>
     <div class="meta">${nick(ctx, l.seller)}${l.npc ? ' · reserve at the band floor' : ''}${l.yard ? ' · from the yard' : ''}${l.sold != null ? ` · sold ${l.sold}` : ''}</div></div><div class="num small">${rs(ref(ctx.game, l.comm, l.decl))}</div>
-    ${l.jaanch ? `<span class="stamp ${l.jaanch} ${ctx.fresh?.(l.id) ? 'fresh' : ''}">${l.jaanch === 'ok' ? 'JAANCH ✓' : 'PAKDA GAYA'}</span>` : ''}</div>`).join('') || '<div class="empty-note">No lots.</div>';
+    ${l.jaanch ? `<span class="stamp ${l.jaanch} ${ctx.fresh?.(l.id) ? 'fresh' : ''}">${l.jaanch === 'ok' ? 'KHARA' : 'PAKDA GAYA'}</span>` : ''}</div>`).join('') || '<div class="empty-note">No lots.</div>';
 }
 
 // ---------- Boli ----------
@@ -250,7 +250,7 @@ export function boliView(ctx) {
     <p class="small muted">Highest bids fill first, each paying its own price. Bids under the hidden reserve don’t fill.</p>${slips}</div>
     <div class="totals"><div><div class="label">Units</div><b class="${tq > free ? 'bad' : ''}">${tq} / ${free} free</b></div><div><div class="label">Total</div><b class="${tv > me.cash ? 'bad' : ''}">${rs(tv)}</b></div><div><div class="label">Cash</div><b>${rs(me.cash)}</b></div></div>
     ${tq > free ? `<p class="why-blocked">You are bidding for ${tq - free} units more than your shop can store. Take some off.</p>` : tv > me.cash ? '<p class="why-blocked">If every bid filled it would cost more than your cash. Lower a price or the units.</p>' : ''}
-    <button class="btn primary block" data-act="saveBids" data-why="${tq > free ? 'Bid for fewer units.' : 'Lower a bid to fit your cash.'}" ${tq > free || tv > me.cash ? 'disabled' : ''}>${seal(26, '✉')} ${sealed ? 'Reseal my bids' : 'Seal my bids'}</button>
+    <button class="btn primary block" data-act="saveBids" data-why="${tq > free ? 'Bid for fewer units.' : 'Lower a bid to fit your cash.'}" ${tq > free || tv > me.cash ? 'disabled' : ''}>${seal(26, '₹')} ${sealed ? 'Reseal my bids' : 'Seal my bids'}</button>
     ${sealed ? `<p class="tiny muted" style="text-align:center">Sealed: ${me.bids.length} slip${me.bids.length > 1 ? 's' : ''}, ${rs(sum(me.bids, (b) => b.qty * b.price))}.</p>` : ''}
     ${readyBar(ctx)}</div>`;
 }

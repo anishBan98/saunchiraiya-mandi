@@ -1344,3 +1344,24 @@ details.dis-wrap summary { font-size: .88rem; padding: .3rem 0; }
 /* a disabled save button always says why, in plain words, right above it */
 .why-blocked { margin: .2rem 0 .5rem; padding: .5rem .75rem; border-radius: 10px; font-size: .95rem; line-height: 1.3; color: #ffe2c6; background: rgba(154,27,36,.35); box-shadow: inset 3px 0 0 var(--lac); }
 .panel .why-blocked { color: var(--lac2); background: rgba(154,27,36,.1); }
+
+/* ---------- Ink: rubber stamps from the mandi office, not ticks and crosses ----------
+   Speckled where the pad ran dry, pressed a little crooked, the way a munshi stamps a chit. */
+:root { --inkmask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='120'%3E%3Cfilter id='f'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' seed='4'/%3E%3CfeColorMatrix values='0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 -1.6 1.55'/%3E%3C/filter%3E%3Crect width='120' height='120' filter='url(%23f)'/%3E%3C/svg%3E"); }
+.ink { display: inline-grid; justify-items: center; font-style: normal; font-family: var(--display); font-weight: 400; text-transform: uppercase; letter-spacing: .12em; line-height: 1; padding: .28em .55em .2em; border: 2px solid currentColor; border-radius: 4px; box-shadow: inset 0 0 0 2px transparent, inset 0 0 0 3.5px currentColor;
+  transform: rotate(-7deg); -webkit-mask-image: var(--inkmask); mask-image: var(--inkmask); -webkit-mask-size: 90px; mask-size: 90px; mix-blend-mode: multiply; opacity: .92; }
+.ink small { display: block; font-family: var(--body); font-weight: 800; text-transform: none; letter-spacing: .04em; font-size: .8em; margin-top: .2em; }
+.ink.ok { color: #1f6b3a; transform: rotate(-6deg); }
+.ink.bad { color: #a8161d; transform: rotate(5deg); }
+.nc-f .ink { font-size: clamp(.72rem, 3vw, .9rem); margin-top: 4px; }
+.nc.bad .nc-f { box-shadow: 0 0 0 2px rgba(168,22,29,.55), 0 10px 18px rgba(0,0,0,.5); }
+.nc-f .ink { animation: none; }
+.nc .nc-f .ink { transition: transform .35s cubic-bezier(.2,1.6,.4,1) .45s, opacity .2s .45s; }
+/* game stamps share the same ink */
+.stamp { font-family: var(--display); text-transform: uppercase; letter-spacing: .12em; background: rgba(255,250,236,.7); border-width: 2px; box-shadow: inset 0 0 0 1.5px rgba(255,250,236,.7), inset 0 0 0 3px currentColor; -webkit-mask-image: var(--inkmask); mask-image: var(--inkmask); -webkit-mask-size: 90px; mask-size: 90px; }
+.stamp.ok { color: #1f6b3a; } .stamp.caught { color: #a8161d; }
+/* weigh-it-up marks: a little bahi-khata tag, in Devanagari, the way the munshi writes it */
+.dis > div { grid-template-columns: 44px minmax(0, 1fr); }
+.dis i { width: auto; height: auto; border-radius: 3px; background: none !important; font-family: var(--body); font-weight: 800; font-size: .84rem; line-height: 1; padding: .22rem .2rem .12rem; text-align: center; border: 1.5px solid currentColor; transform: rotate(-4deg); -webkit-mask-image: var(--inkmask); mask-image: var(--inkmask); -webkit-mask-size: 70px; mask-size: 70px; }
+.dis .h i { color: #1f6b3a; } .dis .m i { color: #a8161d; transform: rotate(3deg); } .dis .u i { color: #5e4a7a; }
+@media (min-width: 900px) { .dis > div { grid-template-columns: 50px minmax(0, 1fr); } .dis i { font-size: .86rem; width: auto; height: auto; } }
