@@ -20,7 +20,8 @@ localStorage.setItem(LS.client, S.client);
 
 // ---------- network ----------
 let localMod = null;
-const API = new URL('api/game', location.origin + '/').href;
+let API = '/api/game';
+try { API = new URL('api/game', location.origin + '/').href; } catch { /* sandboxed copy: practice only */ }
 const here = () => location.origin + location.pathname.replace(/\/join\/[A-Za-z0-9]{4}$/, '/');
 async function api(op, body = {}) {
   if (S.local) {
