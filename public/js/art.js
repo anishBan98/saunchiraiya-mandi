@@ -134,28 +134,11 @@ function produceOld(c, size = 30) {
 }
 
 // ---------- The golden sparrow ----------
-// A gilt sparrow cut like the wordmark's: one silhouette, metal gradients, a raised wing that beats.
-let birdN = 0;
+// A cast-gold sparrow, sculpted and rendered in Blender (img/bird-*.webp). Width in CSS px.
+const BIRD_H = { sing: 0.70, hum: 0.575, silent: 0.56 };
 export function bird(size = 60, mood = 'sing', extra = '') {
-  const id = 'sp' + (birdN++);
-  const dull = mood === 'silent';
-  const g = dull ? ['#d8c9a6', '#9d8a63', '#5e4d32', '#3b2f1f'] : ['#fff6cf', '#f4c95a', '#c7871d', '#6e420a'];
-  const line = dull ? '#2a2016' : '#3a0a12';
-  return `<svg class="bird bird-${mood} ${extra}" viewBox="0 0 100 76" width="${size}" height="${Math.round(size * 0.76)}" role="img" aria-label="The Saunchiraiya">
-    <defs>
-      <linearGradient id="${id}b" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${g[0]}"/><stop offset=".35" stop-color="${g[1]}"/><stop offset=".72" stop-color="${g[2]}"/><stop offset="1" stop-color="${g[3]}"/></linearGradient>
-      <linearGradient id="${id}w" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="${g[0]}"/><stop offset=".5" stop-color="${g[1]}"/><stop offset="1" stop-color="${g[2]}"/></linearGradient>
-      <radialGradient id="${id}h" cx="50%" cy="50%" r="50%"><stop offset="0" stop-color="#ffd772" stop-opacity=".75"/><stop offset=".55" stop-color="#ffb43a" stop-opacity=".18"/><stop offset="1" stop-color="#ffb43a" stop-opacity="0"/></radialGradient>
-    </defs>
-    ${dull ? '' : `<ellipse class="halo" cx="52" cy="40" rx="48" ry="36" fill="url(#${id}h)"/>`}
-    <g class="perch-legs" stroke="${line}" stroke-width="2.2" stroke-linecap="round"><path d="M50 60 L47 70 M47 70 h-5 M47 70 h4"/><path d="M60 59 L60 70 M60 70 h-5 M60 70 h4"/></g>
-    <path d="M22 52 C24 36 38 27 54 27 C59 19 68 16 76 19 C81 21 85 26 86 31 L97 33 L86 37 C85 49 75 59 59 61 C47 63 35 61 28 57 L6 66 L15 55 Z" fill="url(#${id}b)" stroke="${line}" stroke-width="2.4" stroke-linejoin="round"/>
-    <path d="M36 54 C46 58 60 58 72 50" stroke="${g[0]}" stroke-opacity=".55" stroke-width="2" fill="none" stroke-linecap="round"/>
-    <g class="wing wing-front"><path d="M38 44 C44 24 62 11 80 10 C72 22 64 38 46 52 Z" fill="url(#${id}w)" stroke="${line}" stroke-width="2.2" stroke-linejoin="round"/>
-      <path d="M48 44 C54 34 62 25 72 18 M44 48 C50 40 56 33 64 27" stroke="${g[2]}" stroke-width="1.4" fill="none" stroke-linecap="round"/></g>
-    <circle cx="77" cy="27" r="2.6" fill="${line}"/><circle cx="77.8" cy="26.2" r=".8" fill="#fff"/>
-    ${mood === 'sing' ? `<g class="notes" fill="#ffe7a0" stroke="#3a0a12" stroke-width=".8"><path d="M88 14 v-9 l6 -1.5 v8" fill="none" stroke="#ffe7a0" stroke-width="1.6"/><circle cx="86.5" cy="14" r="2.2"/><circle cx="92.5" cy="12.5" r="2.2"/></g>` : ''}
-  </svg>`;
+  const m = BIRD_H[mood] ? mood : 'hum';
+  return `<span class="bird bird-${m} ${extra}" style="--bw:${size}px" role="img" aria-label="The Saunchiraiya"><img src="img/bird-${m}.webp" alt="" width="${size}" height="${Math.round(size * BIRD_H[m])}" decoding="async" draggable="false">${m === 'sing' ? '<i class="note n1">♪</i><i class="note n2">♫</i>' : ''}</span>`;
 }
 
 // ---------- Clock tower with feathers ----------
