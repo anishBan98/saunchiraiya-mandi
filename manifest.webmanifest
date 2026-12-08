@@ -1,1 +1,1 @@
-{ "name": "Saunchiraiya Mandi", "short_name": "Mandi", "start_url": "/", "display": "standalone", "background_color": "#f3e2bf", "theme_color": "#6d1624", "icons": [{ "src": "/favicon.svg", "sizes": "any", "type": "image/svg+xml" }] }
+{ "name": "Saunchiraiya Mandi", "short_name": "Mandi", "start_url": "./", "display": "standalone", "background_color": "#f3e2bf", "theme_color": "#6d1624", "icons": [{ "src": "favicon.svg", "sizes": "any", "type": "image/svg+xml" }] }

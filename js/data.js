@@ -136,8 +136,8 @@ export const ROADS = {
 };
 
 export const BENCH = {
-  K: { roc: { 4: 0.40, 5: 0.80, 6: 0.40 }, sell: 0.90, quality: 1.00, w: [40, 35, 25] },
-  D: { roc: { 4: 0.10, 5: 0.08, 6: 0.08 }, inv: 0.90, cust: 0.60, w: [40, 35, 25] }, // [TUNE] from bot sims, see TUNING.md
+  K: { roc: { 4: 0.15, 5: 0.35, 6: 0.15 }, sell: 0.90, quality: 1.00, w: [40, 35, 25] },
+  D: { roc: { 4: 0.08, 5: 0.05, 6: 0.05 }, inv: 0.90, cust: 0.60, w: [40, 35, 25] }, // [TUNE] from bot sims, see TUNING.md
   G: { basket: 0.60, vfm: 0.85, savings: 0.25, w: [40, 35, 25] },
   M: { rof: 0.10, thru: 0.80, trust: 0.95, w: [35, 35, 30] }, // [TUNE]
 };

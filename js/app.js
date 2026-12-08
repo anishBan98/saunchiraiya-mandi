@@ -3,6 +3,8 @@ import { AVATARS, ROLE_INFO, PHASES, COMMS, GRADES } from './data.js';
 import { esc, rs, cname, sum, clamp, grade, corners, kpiBars, roleName } from './ui.js';
 import { avatarSVG, emblem, produce, bird, skyline, lantern, ROLE_COL } from './art.js';
 import * as V from './phases.js';
+import { play, buzz, isMuted, setMuted } from './sfx.js';
+import { primer, coachStrip, guideSheet } from './guide.js';
 
 const app = document.getElementById('app');
 const toastEl = document.getElementById('toast');
@@ -17,8 +19,16 @@ const S = {
 localStorage.setItem(LS.client, S.client);
 
 // ---------- network ----------
+let localMod = null;
+const API = new URL('api/game', location.origin + '/').href;
+const here = () => location.origin + location.pathname.replace(/\/join\/[A-Za-z0-9]{4}$/, '/');
 async function api(op, body = {}) {
-  const res = await fetch('/api/game', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ op, client: S.client, ...body }) });
+  if (S.local) {
+    // Practice mode: the same rooms code runs in this browser with an in-memory store.
+    localMod ||= await import('./core/rooms.js');
+    try { return await localMod.handle({ op, client: S.client, ...body }); } catch (e) { return { t: 'error', msg: e.message }; }
+  }
+  const res = await fetch(API, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ op, client: S.client, ...body }) });
   const j = await res.json().catch(() => ({ t: 'error', msg: 'The mandi server did not answer.' }));
   return j;
 }
@@ -34,12 +44,12 @@ function onState(j) {
   if (j.t === 'same') { S.offset = j.now - Date.now(); if (S.data) S.data.room.deadline = j.deadline; return true; }
   if (j.t === 'state') {
     S.offset = j.now - Date.now();
-    if (j.you?.token) { S.saved = { code: j.room.code, token: j.you.token, nick: j.you.nick }; localStorage.setItem(LS.seat, JSON.stringify(S.saved)); }
+    if (j.you?.token) { S.saved = { code: j.room.code, token: j.you.token, nick: j.you.nick }; if (!S.local) localStorage.setItem(LS.seat, JSON.stringify(S.saved)); }
     const prev = S.data;
     S.data = j; S.v = j.v;
     const g = j.game;
     const key = g ? `${g.day}-${g.phase}` : j.room.state;
-    if (key !== S.phaseKey) { S.animNext = true; S.drafts = {}; S.phaseKey = key; if (g && prev?.game && g.phase !== 'reveal') banner(g); if (g && g.phase === 'reveal') setTimeout(() => { S.drafts.curtainOpen = true; const st = document.querySelector('[data-stage]'); if (st) st.classList.add('open'); }, 500); S.tab = 'mandi'; window.scrollTo({ top: 0 }); }
+    if (key !== S.phaseKey) { S.animNext = true; toastEl.className = ''; S.guide = false; S.drafts = {}; S.phaseKey = key; if (g && prev?.game && g.phase !== 'reveal') banner(g); phaseSound(g, prev?.game); if (g && g.phase === 'reveal') setTimeout(() => { S.drafts.curtainOpen = true; const st = document.querySelector('[data-stage]'); if (st) st.classList.add('open'); }, 500); S.tab = 'mandi'; window.scrollTo({ top: 0 }); }
     S.screen = 'room';
     render();
     return true;
@@ -62,11 +72,13 @@ function startPoll() {
   S.polling = setTimeout(loop, 200);
 }
 function stopPoll() { clearTimeout(S.polling); S.polling = null; }
-function forget() { localStorage.removeItem(LS.seat); S.saved = null; S.data = null; S.v = 0; stopPoll(); }
+function forget() { if (!S.local) localStorage.removeItem(LS.seat); S.local = false; S.saved = null; S.data = null; S.v = 0; stopPoll(); }
 
+const ACT_SND = { bids: 'seal', upgrade: 'coin', godownPost: 'coin', asks: 'tap', wanted: 'seal', lot: 'tap', plan: 'coin', fee: 'seal', jaanch: 'flip', ready: 'tap', relabel: 'err' };
 async function act(a) {
   const j = await api('act', { ...seatBody(), a });
-  if (j.t === 'error') { toast(j.msg, true); return false; }
+  if (j.t === 'error') { toast(j.msg, true); play('err'); buzz(60); return false; }
+  play(ACT_SND[a.type] || 'tap'); buzz(12);
   onState(j); return true;
 }
 
@@ -84,7 +96,19 @@ function banner(g) {
   const el = document.createElement('div');
   el.className = 'banner-sweep'; el.innerHTML = `<div class="ribbon"><b>${b}</b><span>${s}</span></div>`;
   document.body.appendChild(el); setTimeout(() => el.remove(), 1800);
-  if (navigator.vibrate) navigator.vibrate(30);
+  buzz(30);
+}
+function phaseSound(g, prev) {
+  if (!g || !prev) return;
+  if (g.phase === 'audit' && g.audit) {
+    const n = Math.min(12, (g.audit.flips || []).length);
+    for (let i = 0; i < n; i++) setTimeout(() => play('flip'), 1300 + i * 350);
+    setTimeout(() => play(g.audit.ending || 'soft'), 1700 + n * 350);
+    return;
+  }
+  play('bell');
+  if (g.phase === 'khabar' && g.bird?.song === 'sing') setTimeout(() => play('chirp'), 900);
+  if (g.phase === 'hisaab') setTimeout(() => play('coin'), 700);
 }
 
 function render() {
@@ -113,12 +137,11 @@ function homeView() {
     <div class="home-body">
       ${sv ? `<div class="rejoin-banner"><span>Your game <b>${esc(sv.code)}</b> is running.</span><button class="btn small primary" data-act="rejoin">Rejoin</button></div>` : ''}
       <p class="lede">Six market days in a mandi town where the desert road from Rajasthan meets the Ganga plains of Awadh. The golden sparrow on the clock tower has stopped singing. Bring her back.</p>
-      <button class="btn primary block" data-act="goCreate">Create a room</button>
+      ${S.offline ? `<button class="btn primary block" data-act="goPractice">Play against bots</button><p class="small muted" style="margin:0">This copy of the game runs in your browser only. Online rooms with friends open once the game is deployed with its room server.</p>` : `<button class="btn primary block" data-act="goCreate">Create a room</button>
       <button class="btn block" data-act="goJoin">Join with a code</button>
-      <div class="how"><h3 style="color:var(--maroon)">How a market day runs</h3>
-        <ol><li><b>Khabar</b>: the morning news, today’s prices and the bird’s dawn song.</li><li><b>Taiyaari</b>: Kisans grade their lots, the Grahak posts a wanted list, the Maalik sets the fee and inspects.</li><li><b>Boli</b>: Dukaandaars seal their bids.</li><li><b>Bazaar</b>: asks, godown deals, walk-in shoppers.</li><li><b>Kaam-kaaj</b>: build one space on your road.</li><li><b>Hisaab</b>: the day’s ledger. After Day 6, the Final Audit turns every grade chit over.</li></ol>
-        <div class="roles-strip">${['K', 'D', 'G', 'M'].map((r) => `<div>${emblem(r, 40)}<b style="color:${ROLE_COL[r]}">${ROLE_INFO[r].name}</b>${ROLE_INFO[r].en}</div>`).join('')}</div>
-        <p class="small muted">4 to 6 players, about 60 minutes. Roles are dealt at random. Bots can fill empty seats. Nothing to install.</p></div>
+      <button class="btn block blue" data-act="goPractice">Practise against bots</button>`}
+      ${primer()}
+      <div class="home-foot"><span>4 to 6 players · about 60 minutes · nothing to install</span><button class="snd" data-act="mute" aria-pressed="${!isMuted()}">${isMuted() ? 'Sound off' : 'Sound on'}</button></div>
     </div></div>`;
 }
 
@@ -128,13 +151,13 @@ function avatarPicker(taken = []) {
 function createView() {
   const c = S.create;
   const ch = (k, v, b, s) => `<button class="choice" data-act="setCreate" data-k="${k}" data-v="${v}" aria-pressed="${String(c[k]) === String(v)}"><b>${b}</b><span>${s}</span></button>`;
-  return `<div class="sheet"><div class="sheet-head"><button class="back" data-act="home" aria-label="back">←</button><h2>Open a new room</h2></div>
+  return `<div class="sheet"><div class="sheet-head"><button class="back" data-act="home" aria-label="back">←</button><h2>${S.practice ? 'Practice at the mandi' : 'Open a new room'}</h2></div>${S.practice ? '<p class="small muted" style="margin-top:-.6rem">You and bots, right here in this browser. Nothing is sent to a server.</p>' : ''}
     <div class="field"><label for="nick">Your name at the mandi</label><input id="nick" class="input" data-bind="nick" maxlength="16" value="${esc(S.nick)}" placeholder="e.g. Anu, Raju, Gulnaz" autocomplete="nickname"></div>
     <div class="field"><span class="label">Your face in the bazaar</span>${avatarPicker()}</div>
     <div class="field"><span class="label">Players</span><div class="choices">${ch('size', 4, 4, '1 of each role')}${ch('size', 5, 5, '+1 Dukaandaar')}${ch('size', 6, 6, '+1 Kisan')}</div><div class="hint">Bots can fill any empty seat from the lobby.</div></div>
     <div class="field"><span class="label">Season length</span><div class="choices">${ch('days', 1, 1, 'one day · 10 min')}${ch('days', 3, 3, '3 days · 30 min')}${ch('days', 6, 6, 'full · 60 min')}</div></div>
     <div class="field"><span class="label">Pace</span><div class="choices">${ch('pace', 'brisk', 'Tez', 'brisk timers')}${ch('pace', 'standard', 'Theek', 'standard')}${ch('pace', 'relaxed', 'Aaram', 'relaxed')}</div></div>
-    <button class="btn primary block" data-act="create" ${S.busy ? 'disabled' : ''}>Open the room</button></div>`;
+    <button class="btn primary block" data-act="create" ${S.busy ? 'disabled' : ''}>${S.practice ? 'Start practice' : 'Open the room'}</button></div>`;
 }
 function joinView() {
   return `<div class="sheet"><div class="sheet-head"><button class="back" data-act="home" aria-label="back">←</button><h2>Join a room</h2></div>
@@ -148,14 +171,14 @@ function joinView() {
 function lobbyView() {
   const { room, you } = S.data;
   setTimeout(() => { S.seenSeats = new Set(room.seats.map((x) => x.nick)); }, 0);
-  const url = `${location.origin}/join/${room.code}`;
+  const url = `${here()}?join=${room.code}`;
   const empty = room.size - room.seats.length;
   const startIn = room.startAt ? Math.max(0, Math.ceil((room.startAt - (Date.now() + S.offset)) / 1000)) : null;
   const taken = room.seats.filter((s) => s.i !== you.seat).map((s) => s.avatar);
   const wa = `https://wa.me/?text=${encodeURIComponent(`Chalo mandi! Join my Saunchiraiya Mandi room ${room.code}: ${url}`)}`;
   return `<div class="lobby fade-in"><div class="lobby-top"><div class="row between"><span class="sign">Chai stall · Highway Darwaza</span><button class="btn small ghost" style="color:#fff1cf;border-color:#fff1cf" data-act="leave">Leave</button></div>
       <div class="code-tile" aria-label="Room code ${room.code}">${room.code.split('').map((c) => `<span>${c}</span>`).join('')}</div>
-      <div class="lobby-settings"><span class="pill">${room.size} players</span><span class="pill">${room.days} day${room.days > 1 ? 's' : ''}</span><span class="pill">${{ brisk: 'Tez', standard: 'Theek', relaxed: 'Aaram' }[room.pace]} pace</span></div>
+      <div class="lobby-settings">${S.local ? '<span class="pill">practice · this device only</span>' : ''}<span class="pill">${room.size} players</span><span class="pill">${room.days} day${room.days > 1 ? 's' : ''}</span><span class="pill">${{ brisk: 'Tez', standard: 'Theek', relaxed: 'Aaram' }[room.pace]} pace</span></div>
       <div class="share-row"><a class="btn small gold" href="${wa}" target="_blank" rel="noopener">Share on WhatsApp</a><button class="btn small" data-act="copy" data-v="${esc(url)}">Copy link</button></div></div>
     <div class="stall"><h3>Who’s here</h3><p class="small muted">Roles are dealt at random once every seat is filled, and never re-dealt.</p>
       <div class="benches">${room.seats.map((s) => `<div class="bench ${S.seenSeats?.has(s.nick) ? '' : 'new'}">${avatarSVG(AVATARS.find((a) => a.id === s.avatar), 64, { k: 'lob' + s.i })}<div class="nick">${esc(s.nick)}${s.bot ? ' 🤖' : ''}</div>${s.host ? '<span class="tag">host</span>' : s.i === you.seat ? '<span class="tag">you</span>' : ''}${s.away ? '<div class="tiny muted">away</div>' : ''}${you.host && s.i !== you.seat && !startIn ? `<button class="x" data-act="kick" data-seat="${s.i}" aria-label="remove ${esc(s.nick)}">✕</button>` : ''}</div>`).join('')}
@@ -173,7 +196,7 @@ function gameView() {
   const c = ctx(); const { game, me, room } = c;
   const ph = game.phase;
   const p = PHASES.find((x) => x.id === ph);
-  const myRank = game.board?.find((r) => r.seat === me.seat);
+  const myRank = (game.audit ? game.audit.after : game.board)?.find((r) => r.seat === me.seat);
   const a = AVATARS.find((x) => x.id === room.seats[me.seat].avatar);
   const title = p ? p.name : ph === 'reveal' ? 'Role reveal' : ph === 'audit' ? 'Hisaab-kitaab' : 'Mandi Report';
   const sub = p ? `Din ${game.day} of ${game.days} · ${p.en} · ${roleName(me.role, a)}` : `${roleName(me.role, a)} · Room ${room.code}`;
@@ -191,7 +214,7 @@ function gameView() {
   else body = `<div class="content">${mineTab(c)}</div>`;
   const newFeed = game.feed.length > S.seenFeed && S.tab !== 'khabar';
   const tabs = ph === 'reveal' ? '' : `<nav class="tabs" role="tablist">${[['mandi', 'Mandi', icoMandi], ['board', 'Board', icoBoard], ['khabar', 'Khabar', icoKhabar], ['mine', 'Mera', icoMine]].map(([k, l, ic]) => `<button class="tab" role="tab" data-act="tab" data-v="${k}" aria-selected="${S.tab === k}">${ic()}${l}${k === 'khabar' && newFeed ? '<span class="dot"></span>' : ''}</button>`).join('')}</nav>`;
-  return `<div class="game">${top}${body}${tabs}</div>`;
+  return `<div class="game">${top}${body}${tabs}</div>${S.guide && ph !== 'reveal' ? guideSheet(c) : ''}`;
 }
 
 function phaseBody(c) {
@@ -200,7 +223,8 @@ function phaseBody(c) {
   if (ph === 'audit') return V.auditView(c);
   const inner = { khabar: V.khabarView, taiyaari: V.taiyaariView, boli: V.boliView, bazaar: V.bazaarView, kaamkaaj: V.kaamkaajView, hisaab: V.hisaabView, report: V.reportView }[ph];
   const side = ph !== 'report' && ph !== 'audit' ? `<div class="side">${sidePanel(c)}</div>` : '';
-  return `<div class="content"><div class="game-grid"><div>${inner ? inner(c) : ''}</div>${window.innerWidth >= 900 ? side : ''}</div></div>`;
+  const coach = ph !== 'report' ? coachStrip(c) : '';
+  return `<div class="content"><div class="game-grid"><div>${coach}${inner ? inner(c) : ''}</div>${window.innerWidth >= 900 ? side : ''}</div></div>`;
 }
 function sidePanel(c) { return `<div class="panel">${corners()}<h3>Leaderboard</h3>${V.leaderboard(c)}</div><div class="panel">${corners()}<h3>Roads</h3>${V.rivalsRoads(c)}</div><div class="panel">${corners()}<h3>Khabar</h3>${feedList(c, 12)}</div>`; }
 
@@ -212,7 +236,8 @@ function boardTab(c) {
     <div class="panel">${corners()}<h3>Jaanch flags</h3>${jl.length ? jl.map((j) => `<div class="row small" style="padding:.25rem 0;border-bottom:1px dashed var(--sand3)"><b style="color:${j.caught ? 'var(--bad)' : 'var(--good)'}">${j.caught ? '✕ caught' : '✓ honest'}</b> Day ${j.day}: ${esc(c.room.seats[j.seat]?.nick || 'NPC')} · ${cname(j.comm)} ${j.where === 'lot' ? 'lot' : 'stock'}${j.units === 0 ? ' (none held)' : ''}</div>`).join('') : '<div class="empty-note">No inspections yet.</div>'}</div>
     <div class="panel">${corners()}<h3>Roads</h3>${V.rivalsRoads(c)}</div>
     <div class="panel">${corners()}<h3>Lots today</h3>${game.lots.map((l) => `<div class="row small" style="padding:.2rem 0">${produce(l.comm, 22)} ${l.qty} ${cname(l.comm)} ${grade(l.decl)} · ${l.npc ? 'NPC farmers' : esc(c.room.seats[l.seller].nick)}${l.sold != null ? ` · sold ${l.sold}` : ''}</div>`).join('') || '<div class="empty-note">No lots.</div>'}</div>
-    ${c.room.state === 'game' ? `<div class="panel">${corners()}<h3>End the match early</h3><p class="small muted">Needs more than half of the human players. An ended match has no result.</p><button class="btn small ${c.you.voted ? 'gold' : 'ghost'}" data-act="endVote">${c.you.voted ? 'Withdraw my vote' : 'Vote to end'} (${c.room.endVotes})</button> <button class="btn small ghost" data-act="leave">Step away</button></div>` : ''}`;
+    ${c.room.state === 'game' ? `<div class="panel">${corners()}<h3>End the match early</h3><p class="small muted">Needs more than half of the human players. An ended match has no result.</p><button class="btn small ${c.you.voted ? 'gold' : 'ghost'}" data-act="endVote">${c.you.voted ? 'Withdraw my vote' : 'Vote to end'} (${c.room.endVotes})</button> <button class="btn small ghost" data-act="leave">Step away</button></div>` : ''}
+    <div class="panel">${corners()}<h3>Settings</h3><div class="row between"><span>Mandi sounds and haptics</span><button class="snd" data-act="mute" aria-pressed="${!isMuted()}">${isMuted() ? 'Off' : 'On'}</button></div><button class="btn small ghost" style="margin-top:.5rem" data-act="guide">Open the guide</button></div>`;
 }
 function feedList(c, n = 80) {
   return `<ul class="feed">${c.game.feed.slice(-n).reverse().map((f) => `<li><span class="d">D${f.day}</span><span class="${f.kind}">${esc(f.text)}</span></li>`).join('')}</ul>`;
@@ -252,6 +277,7 @@ function tickTimer() {
     el.querySelector('[data-t]').textContent = left >= 60 ? `${Math.floor(left / 60)}:${String(left % 60).padStart(2, '0')}` : String(left);
     el.querySelector('[data-ring]').setAttribute('stroke-dashoffset', String(132 * (1 - left / total)));
     el.classList.toggle('low', left <= 10);
+    if (left <= 5 && left > 0 && left !== S.lastTick && S.data.room.state === 'game') { S.lastTick = left; play('tick'); }
   }
   const cd = document.querySelector('.countdown');
   if (cd && S.data?.room?.startAt) cd.textContent = `Roles are dealt in ${Math.max(0, Math.ceil((S.data.room.startAt - (Date.now() + S.offset)) / 1000))}…`;
@@ -294,15 +320,20 @@ app.addEventListener('click', async (e) => {
   try {
     switch (a) {
       case 'home': forget(); S.needPin = false; go('home'); break;
-      case 'goCreate': go('create'); break;
+      case 'goCreate': S.practice = false; go('create'); break;
+      case 'goPractice': S.practice = true; go('create'); break;
       case 'goJoin': S.needPin = false; go('join'); break;
       case 'pickAvatar': S.avatar = t.dataset.id; localStorage.setItem(LS.avatar, S.avatar); if (S.screen === 'room') await api('avatar', { ...seatBody(), avatar: S.avatar }).then(onState); else render(); break;
       case 'setCreate': S.create[t.dataset.k] = isNaN(+t.dataset.v) ? t.dataset.v : +t.dataset.v; render(); break;
       case 'create': {
         if (!S.nick.trim()) return toast('Pick a name first.', true);
         S.busy = true; render();
+        S.local = !!S.practice;
         const j = await api('create', { nick: S.nick, avatar: S.avatar, ...S.create }); S.busy = false;
-        if (onState(j)) { history.replaceState(null, '', '/join/' + j.room.code); startPoll(); } else render();
+        if (onState(j)) {
+          if (S.local) { onState(await api('bots', seatBody())); } else history.replaceState(null, '', '?join=' + j.room.code);
+          startPoll();
+        } else render();
         break;
       }
       case 'join': {
@@ -310,15 +341,18 @@ app.addEventListener('click', async (e) => {
         if (!S.nick.trim()) return toast('Pick a name first.', true);
         S.busy = true; render();
         const j = await api('join', { code: S.joinCode, nick: S.nick, avatar: S.avatar, pin: S.needPin ? S.pin : undefined }); S.busy = false;
-        if (onState(j)) { S.needPin = false; history.replaceState(null, '', '/join/' + j.room.code); startPoll(); } else render();
+        if (onState(j)) { S.needPin = false; history.replaceState(null, '', '?join=' + j.room.code); startPoll(); } else render();
         break;
       }
       case 'rejoin': { const j = await api('resume', seatBody()); if (onState(j)) startPoll(); break; }
-      case 'leave': { await api('leave', seatBody()); forget(); history.replaceState(null, '', '/'); go('home'); break; }
+      case 'leave': { await api('leave', seatBody()); forget(); history.replaceState(null, '', here()); go('home'); break; }
       case 'copy': navigator.clipboard?.writeText(t.dataset.v).then(() => toast('Link copied.')).catch(() => toast(t.dataset.v)); break;
       case 'bots': onState(await api('bots', seatBody())); break;
       case 'kick': onState(await api('kick', { ...seatBody(), seat: +t.dataset.seat })); break;
-      case 'tab': S.tab = t.dataset.v; render(); window.scrollTo({ top: 0 }); break;
+      case 'tab': S.tab = t.dataset.v; play('tap'); render(); window.scrollTo({ top: 0 }); break;
+      case 'mute': setMuted(!isMuted()); if (!isMuted()) play('bell'); render(); break;
+      case 'guide': S.guide = true; play('flip'); render(); break;
+      case 'closeGuide': S.guide = false; render(); break;
       case 'ready': await act({ type: 'ready', value: t.dataset.v === '1' }); break;
       case 'endVote': onState(await api('endVote', seatBody())); break;
       // Kisan
@@ -390,7 +424,9 @@ function confirmRelabel() {
 
 // ---------- Boot ----------
 (async function boot() {
-  const m = location.pathname.match(/^\/join\/([A-Za-z0-9]{4})/);
+  const m = location.pathname.match(/\/join\/([A-Za-z0-9]{4})$/) || location.search.match(/[?&]join=([A-Za-z0-9]{4})/);
+  // Is the online room server here? (A static copy of the game only offers practice.)
+  try { const r = await fetch(API, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ op: 'peek', code: 'ZZZZ' }) }); const j = await r.json(); S.offline = !(j && j.t); } catch { S.offline = true; }
   if (S.saved) {
     const j = await api('resume', seatBody()).catch(() => null);
     if (j && j.t === 'state' && (!m || m[1].toUpperCase() === j.room.code)) { onState(j); startPoll(); return; }
@@ -399,5 +435,10 @@ function confirmRelabel() {
   if (m) { S.joinCode = m[1].toUpperCase(); go('join'); return; }
   go('home');
 })();
+app.addEventListener('scroll', (e) => {
+  const tr = e.target; if (!tr.dataset || !('primer' in tr.dataset)) return;
+  const i = Math.round(tr.scrollLeft / (tr.firstElementChild?.offsetWidth || 1));
+  app.querySelectorAll('[data-pdot]').forEach((d) => d.classList.toggle('on', +d.dataset.pdot === i));
+}, true);
 document.addEventListener('visibilitychange', () => { if (!document.hidden && S.saved && S.polling) { clearTimeout(S.polling); startPoll(); } });
 window.addEventListener('resize', () => { if (S.screen === 'room') render(); });
