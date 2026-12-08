@@ -1,4 +1,4 @@
-import { Match } from '../lib/engine.js';
+import { Match } from '../public/js/core/engine.js';
 import * as V from '../public/js/phases.js';
 for (const n of [4,5,6]) {
 const m = new Match({ seats: Array.from({length:n},()=>({})), days: 3, seed: 9+n }); m.names = m.P.map((_, i) => 'P' + i);

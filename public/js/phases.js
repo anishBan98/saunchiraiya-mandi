@@ -59,7 +59,7 @@ export function khabarView(ctx) {
   return `<div class="fade-in">
     <div class="khabar-hero">
       <div>${clockTower(game.bird?.feathers ?? 12, mood, 120)}</div>
-      <div class="scroll"><div class="who">${esc(ev.reader || 'Dhapu Bua')} on the loudspeaker</div><div class="chapter">${chapter}</div><h2>${esc(ev.title || '')}</h2><div>${esc(ev.line || '')}</div></div>
+      <div class="scroll"><div class="who">${esc(ev.reader || 'Dhapu Bua')} on the loudspeaker</div><div class="chapter">${chapter.split(" · ").map((x, i) => i ? `<span class="tiny" style="display:block;font-family:var(--body);opacity:.75">${x}</span>` : x).join("")}</div><h2>${esc(ev.title || '')}</h2><div>${esc(ev.line || '')}</div></div>
     </div>
     <p class="bird-caption">${caption} <b>${game.bird?.feathers ?? 12}</b> of 12 feathers glow.</p>
     <div class="panel dark">${corners()}<h3>Aaj ka bhaav</h3><div class="tiny" style="color:#e9d8b4;margin-bottom:.3rem">Today’s reference price for Grade B. Every price must sit between 60% and 125% of it.</div>
@@ -74,7 +74,7 @@ export function khabarView(ctx) {
 function myMorning(ctx) {
   const { me, game } = ctx;
   let t = '';
-  if (me.role === 'K') { const mine = game.lots.filter((l) => l.seller === me.seat); t = mine.length ? `Your harvest is in: ${mine.map((l) => `${l.qty} ${cname(l.comm)}`).join(', ')}.` : 'No harvest arrives for you today.'; }
+  if (me.role === 'K') { const mine = game.lots.filter((l) => l.seller === me.seat); t = mine.length ? `Your harvest is in: ${mine.filter((l) => !l.yard).map((l) => `${l.qty} ${cname(l.comm)}`).join(', ') || 'nothing new'}.${mine.some((l) => l.yard) ? ` Back from the yard: ${mine.filter((l) => l.yard).map((l) => `${l.qty} ${cname(l.comm)}`).join(', ')}.` : ''}` : 'No harvest arrives for you today.'; }
   if (me.role === 'D') { const u = sum(me.stock, (b) => b.qty); t = `Your shelves hold ${u} units. ${game.lots.length} lots wait at Boli Chowk.`; }
   if (me.role === 'G') { const due = me.basket.lines.filter((l) => l.due === game.day && l.needRaw > 0); t = due.length ? `Due today: ${due.map((l) => `${l.needRaw} ${cname(l.comm)} (${l.min}+)`).join(', ')}.` : 'Nothing is due today. A good day to pick up optionals cheap.'; }
   if (me.role === 'M') t = `You have ${me.jaanchLeft} jaanch today, ${me.godown.stock.reduce((s, b) => s + b.qty, 0)} units in the godown, and ${rs(me.cash)} in the fund.`;
@@ -112,7 +112,7 @@ function kisanPlan(ctx) {
       <div class="meta">True grade ${grade(l.trueG, 'true')} · fresh ${left > 0 ? left + ' more day' + (left > 1 ? 's' : '') : 'today only'}${l.jaanch ? ` · jaanch: <b>${l.jaanch === 'ok' ? 'honest' : 'caught'}</b>` : ''}</div></div>
       <div>${me.certified ? seal(30) : ''}</div>
       <div style="grid-column:1/-1" class="stack">
-        <div class="row between"><span class="label" style="margin:0">Declare as</span>${seg(`lots.${l.id}.decl`, d.decl, GRADES.map((g) => ({ v: g, l: g })), (g) => (me.certified && gi(g) > gi(l.trueG)) || (l.jaanch === 'caught' && g !== l.decl))}</div>
+        <div class="row between"><span class="label" style="margin:0">Declare as</span>${seg(`lots.${l.id}.decl`, d.decl, GRADES.map((g) => ({ v: g, l: g })), (g) => (me.certified && gi(g) > gi(l.trueG)) || (!!l.jaanch && g !== l.decl))}</div>
         <div><span class="label">Hidden reserve per unit</span>${priceSlider(`lots.${l.id}.reserve`, d.reserve, lo, hi, Math.round(ref(game, l.comm, d.decl)))}</div>
         ${lotDIS(ctx, l, d)}
       </div>${l.jaanch ? `<span class="stamp ${l.jaanch} ${ctx.fresh?.(l.id) ? 'fresh' : ''}">${l.jaanch === 'ok' ? 'JAANCH ✓' : 'PAKDA GAYA'}</span>` : ''}</div>`;
@@ -367,15 +367,15 @@ export function roadSVG(role, roadState, sel, interactive = true) {
     const label = t.sp.name.split(' ').slice(0, 2).join(' ');
     return `<g transform="translate(${t.x} ${t.y})" class="${interactive ? 'tile-btn' : ''} ${next ? 'tile-next' : ''}" ${interactive ? `data-act="tile" data-id="${t.id}" data-b="${t.b || ''}"` : ''} opacity="${dead ? .5 : 1}">
       ${s}${on ? `<path d="M-7 0 l5 5 l9 -10" stroke="#fff" stroke-width="3" fill="none"/>` : `<text y="5" text-anchor="middle" font-size="11" font-family="Mukta" font-weight="800" fill="#2b1a10">₹${(t.sp.cost / 1000).toFixed(t.sp.cost % 1000 ? 1 : 0)}k</text>`}
-      <text y="${t.shape === 'arch' ? 34 : 36}" text-anchor="middle" font-size="9.5" font-family="Mukta" fill="#2b1a10">${esc(label)}</text>
+      <text y="${t.shape === 'arch' ? 31 : 35}" text-anchor="middle" font-size="9" font-weight="600" font-family="Mukta" fill="#2b1a10">${label.split(' ').map((w, i) => `<tspan x="0" dy="${i ? 10 : 0}">${esc(w)}</tspan>`).join('')}</text>
       ${sel === t.id ? `<circle r="28" fill="none" stroke="#d9a52b" stroke-width="3" stroke-dasharray="4 3"/>` : ''}</g>`;
   };
   const path = `M40 110 C70 110 80 52 110 52 L234 52 C266 52 270 110 300 110 M40 110 C70 110 80 168 110 168 L234 168 C266 168 270 110 300 110 M300 110 L352 110`;
-  return `<svg class="road-svg" viewBox="0 0 380 220" role="img" aria-label="${ROLE_INFO[role].road}">
+  return `<svg class="road-svg" viewBox="0 0 380 232" role="img" aria-label="${ROLE_INFO[role].road}">
     <path d="${path}" fill="none" stroke="#c99a5a" stroke-width="16" stroke-linecap="round" opacity=".55"/>
     <path d="${path}" fill="none" stroke="${col}" stroke-width="3" stroke-dasharray="2 7" stroke-linecap="round"/>
     <text x="172" y="22" text-anchor="middle" font-family="Yatra One" font-size="13" fill="${col}">${R.branches.L.name}</text>
-    <text x="172" y="214" text-anchor="middle" font-family="Yatra One" font-size="13" fill="${col}">${R.branches.R.name}</text>
+    <text x="172" y="228" text-anchor="middle" font-family="Yatra One" font-size="13" fill="${col}">${R.branches.R.name}</text>
     <g transform="translate(352 110)"><path d="M-10 18 V-14 H10 V18Z M-13 -14 H13 L8 -22 H-8Z" fill="#e3b77a" stroke="#2b1a10" stroke-width="2"/><circle cy="-2" r="5" fill="#fbf3e1" stroke="#2b1a10" stroke-width="1.5"/></g>
     ${tiles.map(shape).join('')}</svg>`;
 }
@@ -397,7 +397,7 @@ export function kaamkaajView(ctx) {
     ${game.day >= game.days ? '<div class="warn">No upgrades on the last day: nothing bought now could pay back.</div>' : me.upgradedToday ? '<div class="warn">You built today. One upgrade per day.</div>' : '<p class="small muted">One upgrade a day, always the next space. The fork commits you for the rest of the season, and everyone can see which way you went.</p>'}
     ${roadSVG(me.role, me.road, sel)}
     ${sp ? `<div class="road-detail"><div class="row between"><b class="display" style="font-size:1.2rem">${sp.name}</b><span class="price-big">${rs(sp.cost)}</span></div><p class="small" style="margin:.2rem 0">${sp.fx}</p>
-      ${me.road.owned.includes(sp.id) ? '<div class="tiny muted">Built.</div>' : buyable ? dis({ h: [sp.fx], m: [`${rs(sp.cost)} counts against your score and has no end-game value.`, daysLeft <= 2 ? `Only ${daysLeft} market day${daysLeft > 1 ? 's' : ''} left for it to pay back.` : ''].filter(Boolean), u: [branchOf ? `Rivals will see you chose ${R.branches[branchOf].name}.` : 'How the rest of the season plays out.'] }) + `<button class="btn primary block" data-act="buy" data-b="${branchOf || ''}" ${me.cash < sp.cost ? 'disabled' : ''}>Build ${sp.name}</button>` : '<div class="tiny muted">Not the next space on your road.</div>'}</div>` : ''}
+      ${me.road.owned.includes(sp.id) ? '<div class="tiny muted">Built.</div>' : buyable ? dis({ h: [sp.fx], m: [`${rs(sp.cost)} counts against your score and has no end-game value.`, daysLeft <= 2 ? `Only ${daysLeft} market day${daysLeft > 1 ? 's' : ''} left for it to pay back.` : ''].filter(Boolean), u: [branchOf ? `Rivals will see you chose ${R.branches[branchOf].name}.` : 'How the rest of the season plays out.'] }) + `<button class="btn primary block" data-act="buy" data-b="${branchOf || ''}" ${me.cash < sp.cost ? 'disabled' : ''}>Build ${sp.name}</button>` : (me.upgradedToday ? '<div class="tiny muted">Come back tomorrow: one upgrade a day.</div>' : game.day >= game.days ? '<div class="tiny muted">No upgrades on the last day.</div>' : '<div class="tiny muted">Not the next space on your road.</div>')}</div>` : ''}
   </div>
   <div class="panel">${corners()}<h3>Rivals’ roads</h3>${rivalsRoads(ctx)}</div>
   ${readyBar(ctx)}</div>`;
@@ -445,7 +445,7 @@ export function auditView(ctx) {
     <div class="lanterns-row">${Array.from({ length: game.days }, (_, i) => lantern(true, i + 1 === game.peakDay, 22)).join('')}</div>
     ${flips.length ? `<div class="chits">${flips.map((f, i) => `<div class="chit" style="animation-delay:${0.6 + i * 0.35}s"><div class="front">${f.decl}</div><div class="back"><span><b>${nick(ctx, f.seller)}</b><br>${f.qty} ${cname(f.comm)}<br>said ${f.decl}, was ${f.trueG}</span></div></div>`).join('')}</div>
       <p style="text-align:center;font-size:.9rem">${a.flips.length} bluff${a.flips.length > 1 ? 's' : ''} escaped the jaanch and land tonight.</p>` : '<p style="text-align:center">Every chit turns over clean. Not a single grade was false.</p>'}
-    <div class="ending">${bird(110, a.ending === 'flies' ? 'silent' : 'sing')}<h2 style="font-size:1.6rem">${endingText[0]}</h2><p>${endingText[1]}</p><p class="tiny">Market trust ${Math.round(a.trustScore)} of 100.</p></div>
+    <div class="ending">${bird(110, a.ending === 'flies' ? 'silent' : 'sing')}<h2 style="font-size:1.6rem">${endingText[0]}</h2><p>${endingText[1]}</p><p class="tiny">Market trust ${Math.min(100, Math.round(a.trustScore))} of 100.</p></div>
     <div class="panel">${corners()}<h3>The final ledger</h3><ol class="lb">${a.after.map((r) => { const s = ctx.room.seats[r.seat]; const moved = beforeMap[r.seat] - r.rank; const aw = Object.entries(a.awards).find(([, seat]) => seat === r.seat); return `<li class="${r.seat === ctx.me.seat ? 'me' : ''}"><span class="rk">${r.rank}</span>${avatarSVG(seatAv(ctx, r.seat), 40, { ring: ROLE_COL[r.role], k: 'au' + r.seat })}<span class="who"><b>${esc(s.nick)} ${s.bot ? '🤖' : ''} ${r.seat === a.champion ? bird(24, 'sing') : ''}</b><span class="muted">${roleName(r.role, seatAv(ctx, r.seat))} ${moved > 0 ? `<b class="up">▲${moved}</b>` : moved < 0 ? `<b class="dn">▼${-moved}</b>` : ''}</span>${aw ? `<span class="feather-award">${featherSVG()} ${{ K: 'Best Kisan', D: 'Best Dukaandaar', G: 'Smartest Grahak', M: roleName('M', seatAv(ctx, r.seat)).replace('Mandi', 'Best Mandi') }[aw[0]]}</span>` : ''}</span><span class="sc num">${r.score.toFixed(1)}</span></li>`; }).join('')}</ol></div>
   </div>`;
 }

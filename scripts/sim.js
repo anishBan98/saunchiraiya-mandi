@@ -1,5 +1,5 @@
 // Headless bot matches: node scripts/sim.js [players] [matches] [days]
-import { Match } from '../lib/engine.js';
+import { Match } from '../public/js/core/engine.js';
 const n = +(process.argv[2] || 4), runs = +(process.argv[3] || 20), days = +(process.argv[4] || 6);
 const styles = ['cautious', 'balanced', 'sharp'];
 const agg = {}; let wins = {};

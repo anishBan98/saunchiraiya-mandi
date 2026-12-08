@@ -2,7 +2,7 @@
 import {
   COMMS, COMM_IDS, GRADES, MULT, PCOST, BAND, FEES, FOOTFALL, ROLE_TABLE, ROLE_INFO,
   PORTFOLIOS, SCENARIO, EVENTS, ROADS, BENCH, PHASES, UPKEEP,
-} from '../public/js/data.js';
+} from '../data.js';
 import { botAct } from './bots.js';
 
 // mulberry32, with its state kept on the match so a match survives JSON round trips.
@@ -239,7 +239,7 @@ export class Match {
     for (const P of this.P) {
       P.upgradedToday = false; P.ready = false; P.touched = {};
       if (P.role === 'D') P.stats.wonToday = 0;
-      if (P.role === 'M') P.jaanchLeft = P.jaanchPerDay;
+      if (P.role === 'M') { P.jaanchLeft = P.jaanchPerDay; P.dayStart = { fees: P.stats.fees, gBuy: P.stats.gBuy, gSell: P.stats.gSell, cash: P.cash }; }
     }
     this.lots = []; this.bids = {}; this.asks = {}; this.wanted = []; this.godownPost = {}; this.godownOffers = {};
     this.jaanchToday = [];
@@ -256,7 +256,7 @@ export class Match {
             seal: P.road.owned.includes('certified'), jaanch: null, yard: false });
           P.stats.produced += l.qty; arrivals[l.comm] += l.qty; this.supplied += l.qty;
         }
-        P.lastPlan = P.plan; P.plan = []; P.planFor = d + 1;
+        P.lastPlan = P.plan; P.plan = []; P.planFor = d + 1; P.planPaid = 0;
       }
       // Yard units go back to the Boli as their own lots.
       for (const b of P.yard) {
@@ -341,7 +341,7 @@ export class Match {
           need('taiyaari', 'K');
           const l = this.lots.find((x) => x.id === a.lotId && x.seller === seat); if (!l) throw new Error('No such lot');
           if (!GRADES.includes(a.decl)) throw new Error('Bad grade');
-          if (l.jaanch === 'caught' && a.decl !== l.decl) throw new Error('This lot has been relabelled by jaanch');
+          if (l.jaanch && a.decl !== l.decl) throw new Error('This lot has been inspected: its grade is locked');
           if (P.road.owned.includes('certified') && gi(a.decl) > gi(l.trueG)) throw new Error('Certified farms cannot declare above the true grade');
           const res = r0(+a.reserve);
           if (!this.inBand(l.comm, a.decl, res)) throw new Error('Reserve must sit inside the Fair Price Band');
@@ -789,6 +789,15 @@ export class Match {
     for (const s of this.dIdx) { const D = this.P[s]; const u = sum(D.stock, (b) => b.qty); const c = 2 * u; D.cash -= c; D.stats.storage = (D.stats.storage || 0) + c; }
     const gu = sum(this.godown.stock, (b) => b.qty); M.cash -= 2 * gu; M.stats.gStore = (M.stats.gStore || 0) + 2 * gu;
     M.cash -= UPKEEP; M.stats.upkeep += UPKEEP;
+    if (M.dayStart) {
+      const f = M.stats.fees - M.dayStart.fees, gb = M.stats.gBuy - M.dayStart.gBuy, gs = M.stats.gSell - M.dayStart.gSell;
+      this.report(this.mSeat, `Fees collected today: ₹${f.toLocaleString('en-IN')} at ${{ L: 'Low 4%', S: 'Standard 6%', H: 'High 8%' }[this.fee]}.`, f > 0 ? 'good' : 'n');
+      if (gb || gs) this.report(this.mSeat, `Godown bought ₹${gb.toLocaleString('en-IN')} and sold ₹${gs.toLocaleString('en-IN')} today.`, gs >= gb ? 'good' : 'n');
+      this.report(this.mSeat, `Upkeep ₹${UPKEEP}${gu ? ` and godown storage ₹${2 * gu}` : ''}.`, 'bad');
+      const caughtToday = this.jaanchToday.filter((j) => j.caught).length;
+      if (this.jaanchToday.length) this.report(this.mSeat, `${this.jaanchToday.length} jaanch today, ${caughtToday} caught.`, caughtToday ? 'good' : 'n');
+    }
+    for (const s of this.dIdx) { const D = this.P[s]; const u = sum(D.stock, (b) => b.qty); if (u) this.report(s, `Storage for ${u} units overnight: ₹${2 * u}.`, 'n'); }
     for (const k of this.kIdx) {
       const K = this.P[k];
       const unsold = (K.unsold || []).sort((a, b) => b.arr - a.arr);

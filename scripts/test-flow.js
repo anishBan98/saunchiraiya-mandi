@@ -1,7 +1,7 @@
 // Room-path tests against the real handler with an in-memory store and a fake clock.
 import assert from 'node:assert/strict';
 let T = 1_800_000_000_000; const realNow = Date.now; Date.now = () => T;
-const { handle } = await import('../lib/rooms.js');
+const { handle } = await import('../public/js/core/rooms.js');
 const adv = (ms) => { T += ms; };
 let pass = 0; const ok = (name) => { pass++; console.log('  ✓', name); };
 

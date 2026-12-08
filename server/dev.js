@@ -22,7 +22,9 @@ http.createServer((req, res) => {
     return;
   }
   let p = decodeURIComponent(url);
-  if (p === '/' || p.startsWith('/join/')) p = '/index.html';
+  const j = p.match(/^\/join\/([A-Za-z0-9]{4})\/?$/);
+  if (j) { res.writeHead(302, { Location: '/?join=' + j[1].toUpperCase() }); return res.end(); }
+  if (p === '/') p = '/index.html';
   const file = path.normalize(path.join(PUB, p));
   if (!file.startsWith(PUB)) { res.writeHead(403); return res.end(); }
   fs.readFile(file, (err, buf) => {

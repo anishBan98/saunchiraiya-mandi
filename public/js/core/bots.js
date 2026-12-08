@@ -1,5 +1,5 @@
 // Bots and safe autopilot. Bots only read what their own seat could see.
-import { COMMS, COMM_IDS, GRADES, BAND } from '../public/js/data.js';
+import { COMMS, COMM_IDS, GRADES, BAND } from '../data.js';
 
 const r0 = Math.round;
 const sum = (a, f = (x) => x) => a.reduce((s, x) => s + f(x), 0);
@@ -65,7 +65,7 @@ export function botAct(m, seat, style = 'balanced') {
         if (q < 2) continue;
         if (l.decl === 'C' && COMMS[c].sens === 'H') continue;
         const ref = m.ref(c, l.decl);
-        let share = l.npc ? 0.62 + R() * 0.04 : 0.74 + 0.05 * aggr + R() * 0.1;
+        let share = l.npc ? 0.62 + R() * 0.04 : 0.8 + 0.04 * aggr + R() * 0.08;
         if (l.decl === 'A' && !l.seal && !l.jaanch && style !== 'sharp') share -= 0.04;
         const price = clampBand(m, c, l.decl, ref * share);
         if (q * price > cash) q = Math.floor(cash / price);
@@ -161,5 +161,6 @@ function maybeUpgrade(m, seat, style) {
   const reserveCash = P.role === 'G' ? P.start * 0.85 : P.start * 0.5;
   if (m.day > 3 && sp.cost > 2500) return;
   if (P.role === 'M' && P.road.pos >= 1 && style !== 'sharp') return;
+  if (P.role === 'K' && m.R() < 0.7) return;
   if (P.cash - sp.cost > reserveCash && m.R() < 0.45) m.act(seat, { type: 'upgrade', branch });
 }

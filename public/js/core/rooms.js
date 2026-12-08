@@ -1,10 +1,9 @@
 // Rooms for Saunchiraiya Mandi. Stateless request handling: every request loads the room,
 // lazily advances the clock (phases, bots, autopilot), applies the action and saves.
-import crypto from 'node:crypto';
 import { Match } from './engine.js';
 import { botAct } from './bots.js';
 import { store } from './store.js';
-import { AVATARS, BOT_NAMES } from '../public/js/data.js';
+import { AVATARS, BOT_NAMES } from '../data.js';
 
 const ALPHA = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
 const BLOCKED = ['FUCK', 'SHIT', 'CUNT', 'DICK', 'PISS', 'KILL', 'RAPE', 'NAZI', 'SEXY', 'PORN', 'GAND', 'CHUT', 'LUND', 'BSDK', 'BHEN', 'RAND'];
@@ -12,7 +11,10 @@ const TTL = 4 * 3600;            // a room lives at most 4 hours in the store
 const AWAY_MS = 20000;           // no poll for 20 s = Away
 const SEEN_REFRESH = 8000;
 const LOBBY_MAX = 20 * 60e3;
-const tok = () => crypto.randomBytes(12).toString('hex');
+// Web Crypto works in browsers and in Node 18+, so the same rooms code runs on Vercel and in practice mode.
+const rnd32 = () => globalThis.crypto.getRandomValues(new Uint32Array(1))[0];
+const crypto = { randomInt: (a, b) => (b === undefined ? Math.floor((rnd32() / 4294967296) * a) : a + Math.floor((rnd32() / 4294967296) * (b - a))) };
+const tok = () => Array.from(globalThis.crypto.getRandomValues(new Uint8Array(12)), (x) => x.toString(16).padStart(2, '0')).join('');
 const clean = (s, n = 16) => String(s || '').replace(/[<>&"'`\\]/g, '').replace(/\s+/g, ' ').trim().slice(0, n);
 const key = (c) => 'room:' + c;
 

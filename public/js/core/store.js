@@ -1,8 +1,10 @@
 // Storage for rooms. On Vercel: Upstash Redis over REST (env injected by the Vercel Marketplace integration).
 // Locally (and in tests): an in-memory map with the same interface.
 
-const URL_ = process.env.KV_REST_API_URL || process.env.UPSTASH_REDIS_REST_URL;
-const TOKEN = process.env.KV_REST_API_TOKEN || process.env.UPSTASH_REDIS_REST_TOKEN;
+const ENV = typeof process !== 'undefined' && process.env ? process.env : {};
+const URL_ = ENV.KV_REST_API_URL || ENV.UPSTASH_REDIS_REST_URL;
+const TOKEN = ENV.KV_REST_API_TOKEN || ENV.UPSTASH_REDIS_REST_TOKEN;
+export const misconfigured = !!ENV.VERCEL && !(URL_ && TOKEN);
 
 async function redis(cmd) {
   const r = await fetch(URL_, { method: 'POST', headers: { Authorization: `Bearer ${TOKEN}`, 'Content-Type': 'application/json' }, body: JSON.stringify(cmd) });
