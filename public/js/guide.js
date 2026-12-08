@@ -2,7 +2,7 @@
 // Also the in-game coach strip ("Abhi kya karein").
 import { ROLE_INFO, PHASES, BENCH, AVATARS } from './data.js';
 import { emblem, produce, bird, uiIcon, towerImg } from './art.js';
-import { COACH } from './coach.js';
+import { COACH, LAST_DAY } from './coach.js';
 import { grade, roleName } from './ui.js';
 
 export const PHASE_ICON = { khabar: 'megaphone', taiyaari: 'scroll', boli: 'bell', bazaar: 'bags', kaamkaaj: 'package', hisaab: 'ledger' };
@@ -69,7 +69,8 @@ export function closeIcon() { return '<svg viewBox="0 0 20 20" fill="none" strok
 export function backIcon() { return '<svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M12.5 4 L6.5 10 L12.5 16"/></svg>'; }
 
 export function coachStrip(ctx) {
-  const ph = ctx.game.phase; const c = COACH[ctx.me.role]?.[ph];
+  const ph = ctx.game.phase; const last = ctx.game.day >= ctx.game.days;
+  const c = (last && (LAST_DAY[ctx.me.role]?.[ph] || LAST_DAY.all[ph])) || COACH[ctx.me.role]?.[ph];
   if (!c) return '';
   return `<div class="coach"><div class="coach-ico">${bird(40, 'hum')}</div><div><div class="coach-k">Abhi kya karein</div><div class="coach-do">${c[0]}</div><div class="coach-tip">${c[1]}</div></div><button class="coach-q" data-act="guide" aria-label="Open the guide">?</button></div>`;
 }

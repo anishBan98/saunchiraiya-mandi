@@ -34,3 +34,13 @@ export const COACH = {
     hisaab: ['Fees, godown and upkeep. Check the fund moved the right way.', 'Upkeep is fixed. Throughput is what pays for it.'],
   },
 };
+
+// The last day changes what makes sense: nothing grown or built now can pay back.
+export const LAST_DAY = {
+  K: { taiyaari: ['Declare a grade and a hidden reserve for each lot. There is no harvest to plan: this is the last market day.', 'Whatever does not sell today is worth nothing tonight. A lower reserve sells the whole lot.'], bazaar: ['Offer every leftover crate to the godown if a price is posted.', 'Tonight unsold stock is worth nothing. Any sale beats none.'] },
+  D: { boli: ['Bid only for what you can sell today: the season ends tonight.', 'Stock left on your shelf at the close earns nothing.'] },
+  G: { taiyaari: ['Last chance: pin every essential still due, with maximums high enough to fill.', 'An unmet essential costs more at the final count than a few rupees of overpaying.'] },
+  M: { taiyaari: ['Use your jaanch on the lots that look too good. No fee to set: there is no tomorrow.', 'Market trust is 30% of your score, and the audit is tonight.'] },
+  all: { kaamkaaj: ['Nothing to build on the last day. Tap ready and head to the Hisaab.', 'Every rupee you kept counts toward your score.'] },
+};
+

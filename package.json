@@ -8,7 +8,7 @@
     "dev": "node server/dev.js",
     "start": "node server/dev.js",
     "sim": "node scripts/sim.js",
-    "test": "node scripts/test-engine.js && node scripts/test-flow.js && node scripts/test-dbstore.js && node scripts/test-render.js"
+    "test": "node scripts/test-engine.js && node --test scripts/test-season.js && node scripts/test-flow.js && node scripts/test-dbstore.js && node scripts/test-render.js"
   },
   "engines": {
     "node": ">=18"

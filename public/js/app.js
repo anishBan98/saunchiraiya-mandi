@@ -39,10 +39,14 @@ async function api(op, body = {}) {
     // One request at a time from this tab, so a poll never overwrites this tab's own move.
     localMod ||= await import('./core/rooms.js');
     const run = async () => {
+      for (let tries = 0; ; tries++) {
       try { return await localMod.handle({ op, client: S.client, ...body }, dbStoreObj); } catch (e) {
+        // Five phones hitting one room can queue up for a moment: wait a beat and go again before bothering the player.
+        if (/busy/i.test(e?.message || '') && tries < 3) { await new Promise((r) => setTimeout(r, 250 + Math.random() * 500 * (tries + 1))); continue; }
         if (e && e.code === 'invalid_argument' && /create|join|act|start|bots/.test(op)) { S.readOnly = true; return { t: 'error', msg: 'This link is view-only for you. Ask whoever shared it to make you a Contributor.' }; }
         if (e && e.code === 'quota_exceeded') return { t: 'error', msg: 'The room board is full. Try again in a little while.' };
         return { t: 'error', msg: e?.message && !e.code ? e.message : 'The mandi lost its connection for a moment. Try again.' };
+      }
       }
     };
     const p = queue.then(run, run); queue = p.catch(() => {}); return p;
@@ -98,8 +102,14 @@ function forget() { if (!S.local) localStorage.removeItem(LS.seat); S.practice =
 const ACT_SND = { bids: 'seal', upgrade: 'coin', godownPost: 'coin', asks: 'tap', wanted: 'seal', lot: 'tap', plan: 'coin', fee: 'seal', jaanch: 'flip', ready: 'tap', relabel: 'err' };
 async function act(a) {
   const j = await api('act', { ...seatBody(), a });
-  if (j.t === 'error') { toast(j.msg, true); play('err'); buzz(60); return false; }
+  if (j.t === 'error' && /^Too late for that/.test(j.msg)) {
+    // The phase ended while this screen was open (timer, or everyone else was ready). Not the player's mistake: catch them up.
+    S.actErr = (S.actErr || 0) + 1; toast(j.msg.replace('Too late for that: the', 'The') + ' Here is where things stand.');
+    onState(await api('poll', { ...seatBody(), v: 0 })); return false;
+  }
+  if (j.t === 'error') { S.actErr = (S.actErr || 0) + 1; toast(j.msg, true); play('err'); buzz(60); return false; }
   play(ACT_SND[a.type] || 'tap'); buzz(12);
+  if (a.type !== 'ready' && S.drafts) S.drafts._dirty = false;
   onState(j); return true;
 }
 
@@ -348,7 +358,7 @@ app.addEventListener('input', (e) => {
     S[b] = v; if (b === 'nick') localStorage.setItem(LS.nick, v); return;
   }
   const num = e.target.type === 'range' || e.target.type === 'number';
-  setPath(S.drafts, b, num ? +v : v);
+  setPath(S.drafts, b, num ? +v : v); S.drafts._dirty = true;
   if (e.target.type === 'range') {
     const show = app.querySelector(`[data-show="${CSS.escape(b)}"]`); if (show) show.textContent = rs(+v);
     const sh = app.querySelector(`[data-share="${CSS.escape(b)}"]`); if (sh) sh.textContent = Math.round(+v / +sh.dataset.ref * 100) + '% of bhaav';
@@ -358,9 +368,9 @@ app.addEventListener('change', (e) => { const b = e.target.dataset.bind; if (b &
 
 app.addEventListener('click', async (e) => {
   const st = e.target.closest('[data-step]');
-  if (st) { const b = st.dataset.step; const cur = +(getPath(S.drafts, b) || 0); setPath(S.drafts, b, clamp(cur + +st.dataset.d, +st.dataset.min, +st.dataset.max)); render(); return; }
+  if (st) { const b = st.dataset.step; const cur = +(getPath(S.drafts, b) || 0); setPath(S.drafts, b, clamp(cur + +st.dataset.d, +st.dataset.min, +st.dataset.max)); S.drafts._dirty = true; render(); return; }
   const sg = e.target.closest('[data-seg]');
-  if (sg) { const raw = sg.dataset.v; setPath(S.drafts, sg.dataset.seg, isNaN(+raw) || raw === '' ? raw : +raw); render(); return; }
+  if (sg) { const raw = sg.dataset.v; setPath(S.drafts, sg.dataset.seg, isNaN(+raw) || raw === '' ? raw : +raw); S.drafts._dirty = true; render(); return; }
   const t = e.target.closest('[data-act]'); if (!t) return;
   const a = t.dataset.act;
   // Moves that send several actions (all lots, all bids) finish before the next move starts,
@@ -419,7 +429,19 @@ async function onAct(t, a) {
       case 'codex': S.guide = true; S.codex = { page: 'story' }; render(); break;
       case 'codexPage': S.codex = { page: t.dataset.v }; render(); app.querySelector('[data-codex-page]')?.scrollTo({ top: 0 }); play('tap'); break;
       case 'closeGuide': S.guide = false; render(); break;
-      case 'ready': await act({ type: 'ready', value: t.dataset.v === '1' }); break;
+      case 'ready': {
+        // Ready means "this is my move": anything changed but not yet saved is saved first, so nobody loses a plan to a forgotten button.
+        if (t.dataset.v === '1' && d._dirty) {
+          const blocked = [...app.querySelectorAll('.content [data-act^=save][disabled]')];
+          if (blocked.length && !(S.readyAnyway > Date.now())) { S.readyAnyway = Date.now() + 8000; toast(`“${blocked[0].textContent.trim()}” can’t be saved yet. ${blocked[0].dataset.why || 'Check the totals in red.'} Tap ready again to go on without it.`, true); play('err'); break; }
+          const errs = S.actErr || 0;
+          S.readyAnyway = 0;
+          for (const b of [...app.querySelectorAll('.content [data-act^=save]:not([disabled])')]) await onAct(b, b.dataset.act);
+          if ((S.actErr || 0) > errs) break;
+          S.drafts._dirty = false;
+        }
+        await act({ type: 'ready', value: t.dataset.v === '1' }); break;
+      }
       case 'endVote': onState(await api('endVote', seatBody())); break;
       // Kisan
       case 'saveLots': {
@@ -452,10 +474,15 @@ async function onAct(t, a) {
       case 'addLine': {
         d.wanted ||= [];
         const c = t.dataset.c; const ex = d.wanted.find((l) => l.comm === c && l.min === t.dataset.m);
-        if (ex) ex.qty += +t.dataset.q; else d.wanted.push({ comm: c, qty: +t.dataset.q, min: t.dataset.m, max: 0 });
-        render(); break;
+        const room = S.data.game.me.limit - d.wanted.reduce((n, l) => n + l.qty, 0);
+        if (room <= 0) { toast(`Your list already holds today’s limit of ${S.data.game.me.limit} units. Trim a line first.`, true); break; }
+        const q = Math.min(+t.dataset.q, room);
+        const ex2 = ex || d.wanted.find((l) => l.comm === c);
+        if (ex2) ex2.qty += q; else d.wanted.push({ comm: c, qty: q, min: t.dataset.m, max: 0 });
+        if (q < +t.dataset.q) toast(`Added ${q}: that fills today’s limit of ${S.data.game.me.limit} units.`);
+        d._dirty = true; render(); break;
       }
-      case 'dropLine': d.wanted.splice(+t.dataset.i, 1); render(); break;
+      case 'dropLine': d.wanted.splice(+t.dataset.i, 1); d._dirty = true; render(); break;
       case 'saveWanted': if (await act({ type: 'wanted', lines: d.wanted || [] })) toast('Wanted list pinned. Your maximums stay hidden.'); break;
       // Dukaandaar and godown asks
       case 'saveBids': {

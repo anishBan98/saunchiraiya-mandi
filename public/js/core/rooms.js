@@ -312,6 +312,7 @@ export async function handle(body, st = store) {
             break;
           }
           case 'act': {
+            if (r.state === 'done') break; // the season ended while this screen was open: just hand back the final page
             if (r.state !== 'game') fail('The game is not running.');
             const res = r.match.act(seat, body.a || {});
             if (res.err) { await save(st, r); fail(res.err); }
