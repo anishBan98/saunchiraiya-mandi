@@ -2,7 +2,7 @@
 // and the Play hub (make a room, join with a code, open rooms, play with bots).
 import { ROLE_INFO, PHASES, AVATARS } from './data.js';
 import { esc, rs, grade } from './ui.js';
-import { bird, uiIcon, towerImg, cardBack, produce, avatarSVG, stone } from './art.js';
+import { bird, flyingBird, uiIcon, towerImg, cardBack, produce, avatarSVG, stone, seal } from './art.js';
 import { PHASE_ICON, PHASE_LINE, TRADE_LINE, backIcon } from './guide.js';
 
 const DEV = ['१', '२', '३', '४', '५', '६'];
@@ -14,104 +14,185 @@ const WANT = {
 };
 
 export function landingView({ saved, soundBtn }) {
-  return `<div class="landing">
-  <section class="title-screen lp-hero">
-    <div class="ts-sky"><i class="ts-stars"></i><img class="ts-moon" src="img/ui/moon.webp" alt=""></div>
-    <div class="ts-sound">${soundBtn()}</div>
-    <header class="ts-head"><h1 style="margin:0"><img class="wordmark-img" src="img/wordmark.svg" alt="Saunchiraiya Mandi" width="720" height="250"></h1><p class="ts-tag">Six market days · one golden sparrow</p></header>
-    <div class="ts-stage" aria-hidden="true">
-      <div class="ts-board"><img src="img/board.webp" alt=""></div>
-      ${towerImg(210).replace('class="tower-img"', 'class="ts-tower"')}
-      <div class="ts-bird">${bird(58, 'hum')}</div>
-      <img class="ts-cast" src="img/cast/lineup.webp" alt="">
-    </div>
-    <nav class="ts-menu">
-      ${saved ? `<div class="rejoin-banner"><span>Your game <b>${esc(saved.code)}</b> is still running.</span><button class="btn small gold" data-act="rejoin">Rejoin</button></div>` : ''}
-      <button class="btn primary xl block lp-play" data-act="goPlay">Play</button>
-      <button class="btn ghost block lp-how" data-act="codex">${uiIcon('scroll', 30)}<span>How to play</span></button>
-    </nav>
-    <footer class="ts-foot">4 to 6 players · phone or laptop · nothing to install</footer>
-  </section>
+  const ROLES = ['K', 'D', 'G', 'M'];
+  const STOPS = ['Saanjh', 'Khamoshi', 'Patte', 'Ek din', 'Jaanch', 'Hisaab', 'Chalo'];
+  const lanterns = Array.from({ length: 9 }, (_, i) => `<img class="lan" style="--k:${i};--y:${Math.round(Math.sin(i / 8 * Math.PI) * 52)}px" src="img/ui/lantern.webp" alt="">`).join('');
+  const feathers = Array.from({ length: 7 }, (_, i) => `<img class="fe" style="--k:${i}" src="img/ui/feather.webp" alt="">`).join('');
+  const chits = [['tomato', 'A', 'A'], ['onion', 'B', 'B'], ['mango', 'A', 'C'], ['milk', 'B', 'B'], ['paneer', 'A', 'A'], ['potato', 'C', 'C']];
+  const VIG = {
+    khabar: `<div class="vg vg-khabar">${uiIcon('megaphone', 120)}<i class="ring r1"></i><i class="ring r2"></i><i class="ring r3"></i>
+      <span class="tag t1">${produce('tomato', 44)}<b>₹28 ▲</b></span><span class="tag t2">${produce('onion', 44)}<b>₹19 ▼</b></span><span class="tag t3">${produce('mango', 44)}<b>₹64 ▲</b></span></div>`,
+    taiyaari: `<div class="vg vg-taiyaari">${uiIcon('scroll', 120)}<div class="crate">${produce('potato', 56)}</div>${grade('A', 'g1')}${grade('B', 'g2')}</div>`,
+    boli: `<div class="vg vg-boli">${uiIcon('bell', 110)}<span class="sl s1">${seal(64, '₹')}</span><span class="sl s2">${seal(64, '₹')}</span><span class="sl s3">${seal(64, '₹')}</span></div>`,
+    bazaar: `<div class="vg vg-bazaar">${uiIcon('bags', 120)}${Array.from({ length: 6 }, (_, i) => `<img class="cn" style="--k:${i}" src="img/ui/coin.webp" alt="">`).join('')}</div>`,
+    kaamkaaj: `<div class="vg vg-kaam">${['seed', 'cold', 'crates', 'crowd', 'lanterns'].map((n, i) => `<span class="tl" style="--k:${i}">${stone(n, 62)}</span>`).join('')}</div>`,
+    hisaab: `<div class="vg vg-hisaab">${uiIcon('ledger', 120)}<b class="tally" data-tally>₹0</b></div>`,
+  };
+  return `<div class="story" data-story>
+  <div class="st-rope" aria-hidden="true"><i class="st-fill"></i><span class="st-rider">${flyingBird(40)}</span>${STOPS.map((x, i) => `<b style="--k:${i}" title="${x}"></b>`).join('')}</div>
+  <div class="st-sound">${soundBtn()}</div>
 
-  <section class="lp-sec lp-usool" aria-labelledby="lp-usool-h">
-    <div class="lp-k rv">Mandi ka usool</div>
-    <h2 id="lp-usool-h" class="lp-h rv">Every scale in this mandi can be cheated. That is the whole game.</h2>
-    <p class="lp-lede rv">Saunchiraiya Mandi is a trading game about the one thing nobody can put on a scale. Grow it, stock it, buy it or police it. Call your tomatoes Grade A if you like. The Maalik keeps a ledger, and on the last night the ledger is read out loud.</p>
-    <ol class="lp-rules">
-      <li class="rv"><span class="num">${DEV[0]}</span><div><b>Nobody waits for a turn.</b><span>Everyone plays every phase at once, on their own phone. A full season takes about an hour.</span></div></li>
-      <li class="rv"><span class="num">${DEV[1]}</span><div><b>The label is yours. The crate isn’t.</b><span>Only the Kisan knows a lot’s true grade. Everyone else trades on what was declared.</span></div>${produce('tomato', 54)}${grade('A', 'stamp-ish')}</li>
-      <li class="rv"><span class="num">${DEV[2]}</span><div><b>Cash is not the score.</b><span>Each trade is judged on three numbers against the town’s benchmark. A careful Grahak can beat a rich Dukaandaar.</span></div></li>
-    </ol>
-  </section>
-
-  <section class="lp-sec lp-story" aria-labelledby="lp-story-h">
-    <div class="lp-k rv">Kahaani</div>
-    <h2 id="lp-story-h" class="lp-h rv">The sparrow on the clock tower has gone quiet</h2>
-    <div class="lp-chap rv">
-      <div class="lp-art lp-art-wide"><img src="img/keyart-scene.webp" alt="Evening lanes of the mandi under the clock tower"></div>
-      <div class="lp-copy"><span class="lp-n">Pehla panna</span><p>Saunchiraiya sits where the desert road meets the Ganga plains. Camel carts in from Jaisalmer, mango crates from Malihabad, onion sacks from everywhere. One mandi, one Ghanta Ghar, and one very old bird.</p></div>
-    </div>
-    <div class="lp-chap lp-flip rv">
-      <div class="lp-art lp-art-tower"><span class="lp-glow"></span>${towerImg(260)}<div class="lp-perch">${bird(70, 'silent')}</div></div>
-      <div class="lp-copy"><span class="lp-n">Doosra panna</span><p>For as long as anyone remembers, a golden sparrow has sat on the tower and sung whenever the scales were true. This season too many Grade A crates opened up Grade C. She has stopped singing.</p></div>
-    </div>
-    <div class="lp-chap rv">
-      <div class="lp-art lp-art-tower sing"><span class="lp-glow"></span>${towerImg(260)}<div class="lp-perch">${bird(84, 'sing')}</div></div>
-      <div class="lp-copy"><span class="lp-n">Teesra panna</span><p>You have six market days. Bring her song back, or get rich trying and let the mandi stay silent. The town will remember either way.</p></div>
+  <section class="st st-hero" data-sec="0">
+    <div class="st-pin">
+      <div class="h-sky"><i class="ts-stars"></i><img class="h-moon" src="img/ui/moon.webp" alt=""></div>
+      <div class="h-board"><img src="img/board.webp" alt=""></div>
+      <div class="h-tw"><img class="h-tower" src="img/tower.webp" alt=""><div class="h-bird">${bird(64, 'hum')}${flyingBird(64, 'h-fly')}</div></div>
+      <div class="h-circler" aria-hidden="true">${flyingBird(56)}</div>
+      <header class="h-head"><h1><img class="wordmark-img" src="img/wordmark.svg" alt="Saunchiraiya Mandi" width="720" height="250"></h1><p class="h-tag">Six market days · one golden sparrow</p></header>
+      <img class="h-cast" src="img/cast/lineup.webp" alt="">
+      <nav class="h-menu">
+        ${saved ? `<div class="rejoin-banner"><span>Your game <b>${esc(saved.code)}</b> is still running.</span><button class="btn small gold" data-act="rejoin">Rejoin</button></div>` : ''}
+        <button class="btn primary xl block lp-play" data-act="goPlay">Play</button>
+        <button class="btn ghost block lp-how" data-act="codex">${uiIcon('scroll', 30)}<span>How to play</span></button>
+      </nav>
     </div>
   </section>
 
-  <section class="lp-sec lp-trades" aria-labelledby="lp-trades-h">
-    <div class="lp-k rv">Chaar pesha</div>
-    <h2 id="lp-trades-h" class="lp-h rv">Four trades. The deck decides which one is yours.</h2>
-    <div class="lp-fan">${['K', 'D', 'G', 'M'].map((r, i) => `<article class="lp-trade rv" style="--i:${i};--rc:${ROLE_INFO[r].colour}">
-      <div class="lp-card">${cardBack(r)}</div>
-      <div class="lp-tcopy"><h3>${ROLE_INFO[r].name}<small>${ROLE_INFO[r].en}</small></h3><p class="want">${WANT[r]}</p><p>${TRADE_LINE[r]}</p><span class="purse">Starts with ${rs(ROLE_INFO[r].start)}</span></div>
-    </article>`).join('')}</div>
-    <p class="lp-note rv">Five players bring a second Dukaandaar. Six bring a second Kisan. Bots take any empty seat and play every trade properly.</p>
-  </section>
-
-  <section class="lp-sec lp-day" aria-labelledby="lp-day-h">
-    <div class="lp-k rv">Ek din ki mandi</div>
-    <h2 id="lp-day-h" class="lp-h rv">One market day, six short phases</h2>
-    <p class="lp-lede rv">Every phase runs on a timer and ends early when everyone taps ready. Six days make a season.</p>
-    <ol class="lp-road">${PHASES.map((p, i) => `<li class="rv" style="--i:${i}"><span class="stn">${uiIcon(PHASE_ICON[p.id], 46)}</span><div><b>${p.name}<em>${p.en}</em></b><p>${PHASE_LINE[p.id]}</p></div></li>`).join('')}</ol>
-  </section>
-
-  <section class="lp-sec lp-bluff" aria-labelledby="lp-bluff-h">
-    <div class="lp-k rv">Bhaav aur bluff</div>
-    <h2 id="lp-bluff-h" class="lp-h rv">Say a grade. Mean it, or don’t.</h2>
-    <div class="lp-crate rv">
-      <div class="lp-lot">${produce('mango', 92)}<div class="lp-tags"><span class="said">declared ${grade('A')}</span><span class="truly">truly ${grade('C')}</span></div></div>
-      <div class="lp-math"><div><b>${grade('A')}</b><span>1.2 × bhaav</span></div><div><b>${grade('B')}</b><span>1.0 × bhaav</span></div><div><b>${grade('C')}</b><span>0.8 × bhaav</span></div></div>
-    </div>
-    <div class="lp-pair">
-      <div class="lp-mini rv">${stone('eye', 64)}<div><b>Jaanch</b><p>The Maalik can open any lot or any shop shelf. A cheat caught in a jaanch is fined in front of the whole mandi.</p></div></div>
-      <div class="lp-mini rv">${stone('scales', 64)}<div><b>Hisaab-kitaab</b><p>On the last night every hidden grade is turned over, one chit at a time. Each bluff that slipped through still costs the bluffer.</p></div></div>
+  <section class="st st-dusk" data-sec="1">
+    <div class="st-pin">
+      <div class="d-art"><img src="img/keyart-scene.webp" alt="Evening in the mandi lanes"></div>
+      <div class="d-lan">${lanterns}</div>
+      <div class="d-flyer">${flyingBird(110)}</div>
+      <p class="st-line d-l1"><span>Where the desert road</span><span>meets the Ganga plains,</span></p>
+      <p class="st-line d-l2"><span>one mandi never sleeps.</span></p>
     </div>
   </section>
 
-  <section class="lp-sec lp-end" aria-labelledby="lp-end-h">
-    <div class="lp-k rv">Aakhri raat</div>
-    <h2 id="lp-end-h" class="lp-h rv">How the season ends depends on all of you</h2>
-    <div class="lp-songs">
-      <figure class="rv" style="--i:0">${bird(96, 'sing')}<figcaption><b>She sings</b>The scales held. The whole town hears it from the Ghanta Ghar.</figcaption></figure>
-      <figure class="rv" style="--i:1">${bird(96, 'hum')}<figcaption><b>One soft song</b>A few bluffs slipped through. She sings once at dawn, then waits.</figcaption></figure>
-      <figure class="rv" style="--i:2">${bird(96, 'silent')}<figcaption><b>She flies away</b>Somebody got rich. The scales didn’t. She leaves over the dunes.</figcaption></figure>
+  <section class="st st-quiet" data-sec="2">
+    <div class="st-pin">
+      <div class="q-halo"></div>
+      <div class="q-tw"><img class="q-tower" src="img/tower.webp" alt=""><button class="q-bird" data-act="lpBird" aria-label="Tap the sparrow">${bird(96, 'silent')}</button><div class="q-feathers">${feathers}</div></div>
+      <p class="st-line q-l1"><span>Too many Grade A crates</span><span>opened up Grade C.</span></p>
+      <p class="st-line q-l2"><span>She stopped singing.</span></p>
     </div>
   </section>
 
-  <section class="lp-cta">
-    <div class="lp-cta-art" aria-hidden="true"><img src="img/board.webp" alt=""></div>
-    <div class="lp-cta-in rv">
-      <h2 class="lp-h">The first bell is about to ring</h2>
-      <p>Bring three to five friends, or let the bots fill the stalls.</p>
+  <section class="st st-deal" data-sec="3">
+    <div class="st-pin">
+      <p class="st-kick">Chaar pesha</p>
+      <div class="dk">${ROLES.map((r, i) => `<button class="dk-c" style="--k:${i};--ac:${Math.abs(i - 1.5)};--rc:${ROLE_INFO[r].colour}" data-act="lpCard" aria-label="${ROLE_INFO[r].name}">
+        <span class="dk-in"><span class="dk-back">${cardBack(r)}</span>
+        <span class="dk-front"><img class="dk-emb" src="img/emblem/${r}.webp" alt=""><b>${ROLE_INFO[r].name}</b><small>${ROLE_INFO[r].en}</small><em>${WANT[r]}</em></span></span></button>`).join('')}</div>
+      <p class="st-line k-l1"><span>One deck. Four trades.</span><span>You get dealt one.</span></p>
+    </div>
+  </section>
+
+  <section class="st st-day" data-sec="4" data-steps="6">
+    <div class="st-pin">
+      <p class="st-kick">Ek din ki mandi</p>
+      <div class="dial">
+        <div class="dial-face"></div>
+        <i class="dial-hand"></i>
+        ${PHASES.map((p, i) => `<button class="dial-m" style="--k:${i}" data-act="lpPhase" data-v="${i}" aria-label="${p.name}">${uiIcon(PHASE_ICON[p.id], 40)}</button>`).join('')}
+        <div class="dial-core">${PHASES.map((p, i) => `<div class="vgw" data-i="${i}">${VIG[p.id]}</div>`).join('')}</div>
+      </div>
+      <div class="day-cap">${PHASES.map((p, i) => `<div class="dc" data-i="${i}"><b>${p.name}</b><span>${DAY_LINE[p.id]}</span></div>`).join('')}</div>
+    </div>
+  </section>
+
+  <section class="st st-jaanch" data-sec="5">
+    <div class="st-pin">
+      <p class="st-kick">Bhaav aur bluff</p>
+      <button class="jc" data-act="lpJaanch" aria-label="Inspect the crate">
+        <span class="jc-crate">${produce('mango', 120)}</span>
+        <span class="jc-tag said">declared ${grade('A')}</span>
+        <span class="jc-tag truly">truly ${grade('C')}</span>
+        <img class="jc-glass" src="img/ui/glass.webp" alt="">
+        <span class="jc-stamp">PAKDA GAYA</span>
+      </button>
+      <p class="st-line j-l1"><span>Call it Grade A if you like.</span></p>
+      <p class="st-line j-l2"><span>The Maalik carries a magnifying glass.</span></p>
+    </div>
+  </section>
+
+  <section class="st st-night" data-sec="6" data-steps="7">
+    <div class="st-pin">
+      <p class="st-kick">Hisaab-kitaab ki raat</p>
+      <div class="nt-chits">${chits.map(([c, said, tru], i) => `<div class="nc ${said === tru ? 'ok' : 'bad'}" style="--k:${i}"><div class="nc-in"><div class="nc-b">${uiIcon('scroll', 34)}</div><div class="nc-f">${produce(c, 40)}${grade(said)}<i>${said === tru ? '✓' : '✗ ' + tru}</i></div></div></div>`).join('')}</div>
+      <div class="nt-bird">${bird(150, 'sing')}<i class="nt-glow"></i></div>
+      <div class="nt-arrive">${flyingBird(120)}</div>
+      <p class="st-line n-l1"><span>On the last night, every chit is turned.</span></p>
+      <p class="st-line n-l2"><span>Then she decides whether to sing.</span></p>
+    </div>
+  </section>
+
+  <section class="st-end">
+    <div class="e-art" aria-hidden="true"><img src="img/board.webp" alt=""></div>
+    <div class="e-in">
+      <h2>Your stall is waiting</h2>
+      <p>4 to 6 players · phone or laptop · about an hour</p>
       <button class="btn primary xl lp-play" data-act="goPlay">Play</button>
       <button class="btn ghost lp-how" data-act="codex">${uiIcon('scroll', 28)}<span>How to play</span></button>
     </div>
-    <footer class="lp-foot">Saunchiraiya Mandi · made for phones and laptops alike</footer>
+    <img class="e-cast" src="img/cast/lineup.webp" alt="">
+    <div class="e-fly" aria-hidden="true">${flyingBird(70)}</div>
   </section>
+  <button class="st-float btn primary" data-act="goPlay">Play</button>
 </div>`;
+}
+const DAY_LINE = {
+  khabar: 'Dhapu Bua reads the day’s bhaav on the loudspeaker.',
+  taiyaari: 'Kisans label their crates. True grade optional.',
+  boli: 'Dukaandaars seal their bids in red lac.',
+  bazaar: 'Shops fill the Grahak’s list. Walk-ins take the rest.',
+  kaamkaaj: 'Build one step down your trade’s road.',
+  hisaab: 'The bahi settles. The leaderboard moves.',
+};
+
+// ---------- The scroll story engine ----------
+let raf = 0, secs = [], rope = null, flt = null, live = false, pinned = {};
+const clamp01 = (x) => Math.max(0, Math.min(1, x));
+function frame() {
+  raf = 0;
+  const vh = innerHeight;
+  for (const el of secs) {
+    const r = el.getBoundingClientRect();
+    if (r.bottom < -vh || r.top > vh * 1.5) continue;
+    const span = Math.max(1, el.offsetHeight - vh);
+    const p = clamp01(-r.top / span);
+    el.style.setProperty('--p', p.toFixed(4));
+    const n = +el.dataset.steps;
+    if (n) {
+      const auto = Math.min(n - 1, Math.floor(p * n * 0.999));
+      const pin = pinned[el.dataset.sec];
+      if (pin && pin.auto !== auto) delete pinned[el.dataset.sec];
+      const k = pinned[el.dataset.sec] ? pin.k : auto;
+      if (el.dataset.at !== String(k)) { el.dataset.at = k; onStep(el, k); }
+    }
+  }
+  const doc = document.documentElement;
+  const all = clamp01(scrollY / Math.max(1, doc.scrollHeight - vh));
+  if (rope) rope.style.setProperty('--t', all.toFixed(4));
+  if (flt) flt.classList.toggle('on', scrollY > vh * 0.9 && all < 0.94);
+}
+function onStep(el, k) {
+  if (el.classList.contains('st-day')) {
+    const t = el.querySelector('[data-tally]');
+    if (t && k === 5) { let v = 0; const end = 18460; const st = performance.now(); const go = (now) => { v = Math.min(1, (now - st) / 900); t.textContent = '₹' + Math.round(end * v).toLocaleString('en-IN'); if (v < 1 && live) requestAnimationFrame(go); }; requestAnimationFrame(go); }
+  }
+}
+const onScroll = () => { if (!raf) raf = requestAnimationFrame(frame); };
+export function startStory(root) {
+  stopStory();
+  const s = root.querySelector('[data-story]'); if (!s) return;
+  secs = [...s.querySelectorAll('.st')]; rope = s.querySelector('.st-rope'); flt = s.querySelector('.st-float'); live = true;
+  if (matchMedia('(prefers-reduced-motion: reduce)').matches) s.classList.add('calm');
+  addEventListener('scroll', onScroll, { passive: true }); addEventListener('resize', onScroll);
+  frame();
+}
+export function stopStory() { live = false; removeEventListener('scroll', onScroll); removeEventListener('resize', onScroll); cancelAnimationFrame(raf); raf = 0; secs = []; }
+
+// Taps inside the story. Returns a sound name for the caller to play, or nothing.
+export function storyAct(a, t) {
+  if (a === 'lpCard') { t.classList.toggle('turned'); return 'flip'; }
+  if (a === 'lpBird') { t.classList.remove('peep'); void t.offsetWidth; t.classList.add('peep'); return 'chirp'; }
+  if (a === 'lpJaanch') { t.classList.add('caught'); return 'seal'; }
+  if (a === 'lpPhase') {
+    const sec = t.closest('.st'); const k = +t.dataset.v;
+    const n = +sec.dataset.steps; const p = +getComputedStyle(sec).getPropertyValue('--p') || 0;
+    pinned[sec.dataset.sec] = { k, auto: Math.min(n - 1, Math.floor(p * n * 0.999)) }; sec.dataset.at = k; onStep(sec, k); return 'tap';
+  }
+  return null;
 }
 
 // ---------- Play hub ----------
