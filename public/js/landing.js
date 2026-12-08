@@ -61,7 +61,7 @@ export function landingView({ saved, soundBtn }) {
   <section class="st st-deal" data-sec="3">
     <div class="st-pin">
       <p class="st-kick">Chaar pesha</p>
-      <div class="dk">${ROLES.map((r, i) => `<button class="dk-c" style="--k:${i};--ac:${Math.abs(i - 1.5)};--rc:${ROLE_INFO[r].colour}" data-act="lpCard" aria-label="${ROLE_INFO[r].name}">
+      <div class="dk">${ROLES.map((r, i) => `<button class="dk-c" style="--k:${i};--ac:${Math.abs(i - 1.5)};--col:${(i % 2) - 0.5};--row:${Math.floor(i / 2) - 0.5};--tilt:${[-5, 4, 3, -4][i]}deg;--rc:${ROLE_INFO[r].colour}" data-act="lpCard" aria-label="${ROLE_INFO[r].name}">
         <span class="dk-in"><span class="dk-back">${cardBack(r)}</span>
         <span class="dk-front"><img class="dk-emb" src="img/emblem/${r}.webp" alt=""><b>${ROLE_INFO[r].name}</b><small>${ROLE_INFO[r].en}</small><em>${WANT[r]}</em></span></span></button>`).join('')}</div>
       <p class="st-line k-l1"><span>One deck. Four trades.</span><span>You get dealt one.</span></p>
