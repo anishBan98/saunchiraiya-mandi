@@ -277,7 +277,7 @@ function tickTimer() {
     el.querySelector('[data-t]').textContent = left >= 60 ? `${Math.floor(left / 60)}:${String(left % 60).padStart(2, '0')}` : String(left);
     el.querySelector('[data-ring]').setAttribute('stroke-dashoffset', String(132 * (1 - left / total)));
     el.classList.toggle('low', left <= 10);
-    if (left <= 5 && left > 0 && left !== S.lastTick && S.data.room.state === 'game') { S.lastTick = left; play('tick'); }
+    if (left <= 3 && left > 0 && left !== S.lastTick && S.data.room.state === 'game') { S.lastTick = left; play('tick'); }
   }
   const cd = document.querySelector('.countdown');
   if (cd && S.data?.room?.startAt) cd.textContent = `Roles are dealt in ${Math.max(0, Math.ceil((S.data.room.startAt - (Date.now() + S.offset)) / 1000))}…`;
@@ -349,9 +349,9 @@ app.addEventListener('click', async (e) => {
       case 'copy': navigator.clipboard?.writeText(t.dataset.v).then(() => toast('Link copied.')).catch(() => toast(t.dataset.v)); break;
       case 'bots': onState(await api('bots', seatBody())); break;
       case 'kick': onState(await api('kick', { ...seatBody(), seat: +t.dataset.seat })); break;
-      case 'tab': S.tab = t.dataset.v; play('tap'); render(); window.scrollTo({ top: 0 }); break;
+      case 'tab': S.tab = t.dataset.v; render(); window.scrollTo({ top: 0 }); break;
       case 'mute': setMuted(!isMuted()); if (!isMuted()) play('bell'); render(); break;
-      case 'guide': S.guide = true; play('flip'); render(); break;
+      case 'guide': S.guide = true; render(); break;
       case 'closeGuide': S.guide = false; render(); break;
       case 'ready': await act({ type: 'ready', value: t.dataset.v === '1' }); break;
       case 'endVote': onState(await api('endVote', seatBody())); break;
