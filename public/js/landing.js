@@ -204,6 +204,7 @@ export function storyAct(a, t) {
 const PACE = { brisk: 'Tez', standard: 'Theek', relaxed: 'Aaram' };
 function roomsBoard(H) {
   if (H.net === 'none') return `<div class="rb-empty"><b>Rooms with friends live on the hosted game</b><span>This copy runs only in your browser, so it can’t hold rooms. Bots are ready whenever you are.</span></div>`;
+  if (H.net === 'p2p') return `<div class="rb-empty"><b>The room lives on the host’s phone</b><span>Make a room and send the code or the WhatsApp link. Friends join straight to your phone, so keep your game open until the season ends.</span></div>`;
   if (H.net === 'pending') return `<div class="rb-empty pulse"><b>Checking the room board…</b><span>Bots are ready right now if you don’t want to wait.</span></div>`;
   if (H.rooms == null) return `<div class="rb-empty pulse"><b>Reading the board…</b></div>`;
   if (!H.rooms.open.length) return `<div class="rb-empty"><b>No rooms are open right now</b><span>Make one and send the code to your friends. It shows up here for anyone to join.</span></div>`;
@@ -216,7 +217,7 @@ function roomsBoard(H) {
 }
 
 export function hubView(H) {
-  const online = H.net === 'db' || H.net === 'server';
+  const online = H.net === 'db' || H.net === 'server' || H.net === 'p2p';
   const ro = H.readOnly;
   const count = online && H.rooms ? `<span class="rb-count">${H.rooms.active} of ${H.rooms.max} rooms in play</span>` : '';
   return `<div class="hub fade-in">

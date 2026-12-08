@@ -1403,3 +1403,4 @@ details.dis-wrap summary { font-size: .88rem; padding: .3rem 0; }
   .bhaav .p { font-size: .88rem; }
 }
 .brief-side .kpi-chips span { color: var(--light); } .brief-side .kpi-chips b { color: var(--gold-hi); }
+.host-note { margin: .2rem auto .6rem; max-width: 30rem; text-align: center; font-size: .92rem; line-height: 1.35; color: #ffe2b0; padding: .5rem .8rem; border-radius: 10px; background: rgba(217,160,50,.12); box-shadow: inset 0 0 0 1px rgba(247,211,106,.3); }

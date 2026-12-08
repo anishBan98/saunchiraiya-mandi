@@ -18,6 +18,10 @@ You play one of four trades: Kisan, Dukaandaar, Grahak or Mandi Maalik. Over six
 - **50 rooms at a time.** The 4-character codes give about 920,000 combinations, so the cap is about load, not codes. A room stops holding a slot when its game ends, when the host closes it, or after 3 minutes with nobody in it.
 - **Ending**: the host can close the room or end a running game for everyone at any time. The code is freed straight away for the next group. A majority of players can also vote to end.
 
+## Rooms on the public link: the host's phone is the room
+
+When no room server and no Claude database are around (for example a plain Vercel or GitHub Pages deploy with no Redis), the game hosts rooms on the host's own browser. `public/js/core/p2p.js` runs the same `rooms.js` code on the host's phone, keeps the room in its localStorage so a reload carries on, and friends' phones talk to it directly over WebRTC (PeerJS; its free public broker only introduces the phones). No database, no quota. The host keeps the game open until the season ends.
+
 ## Put it online on Vercel (free)
 
 1. Open https://vercel.com/new/import?s=https://github.com/anishBan98/saunchiraiya-mandi and import the repo. Leave every build setting as it is: there is no build step.

@@ -208,7 +208,7 @@ function grahakPlan(ctx) {
     <div class="totals"><div><div class="label">Units</div><b class="${qty > me.limit ? 'bad' : ''}">${qty} / ${me.limit}</b></div><div><div class="label">If all fill at max</div><b class="${exp > me.cash ? 'bad' : ''}">${rs(exp)}</b></div><div><div class="label">Purse</div><b>${rs(me.cash)}</b></div></div>
     ${dis({ h: [avg > 1.08 ? 'High maximums fill almost every line.' : 'Lean maximums keep more of your purse.'], m: [avg > 1.12 ? 'Sellers learn to ask high when you pay high.' : avg < 0.95 ? 'Maximums below the bhaav often leave lines empty.' : ''].filter(Boolean), u: ['What the Dukaandaar and the godown will ask.'] })}
     ${qty > me.limit ? `<p class="why-blocked">That is ${qty - me.limit} unit${qty - me.limit > 1 ? 's' : ''} over today’s limit of ${me.limit}. Trim a line to pin the list.</p>` : exp > me.cash ? `<p class="why-blocked">If every line filled at your maximum it would cost more than your purse. Lower a maximum or a quantity.</p>` : ''}
-    <button class="btn primary block" data-act="saveWanted" data-why="${qty > me.limit ? `Trim ${qty - me.limit} units to fit today’s limit.` : 'Lower a maximum to fit your purse.'}" ${qty > me.limit || exp > me.cash ? 'disabled' : ''}>Pin the wanted list</button>
+    <button class="btn primary block" data-act="saveWanted" data-why="${qty > me.limit ? `Trim ${qty - me.limit} unit${qty - me.limit > 1 ? "s" : ""} to fit today’s limit.` : 'Lower a maximum to fit your purse.'}" ${qty > me.limit || exp > me.cash ? 'disabled' : ''}>Pin the wanted list</button>
     ${readyBar(ctx)}</div>`;
 }
 

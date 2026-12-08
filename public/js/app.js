@@ -27,12 +27,25 @@ let API = '/api/game';
 try { API = new URL('api/game', location.origin + '/').href; } catch { /* sandboxed copy: practice only */ }
 const here = () => location.origin + location.pathname.replace(/\/join\/[A-Za-z0-9]{4}$/, '/');
 let dbStoreObj = null;
+let p2pMod = null;
 let queue = Promise.resolve();
 async function api(op, body = {}) {
   if (S.local) {
     // Practice mode: the same rooms code runs in this browser with an in-memory store.
     localMod ||= await import('./core/rooms.js');
     try { return await localMod.handle({ op, client: S.client, practice: true, ...body }); } catch (e) { return { t: 'error', msg: e.message }; }
+  }
+  if (S.net === 'p2p') {
+    // Public link: the host's phone runs the room; friends connect straight to it.
+    p2pMod ||= await import('./core/p2p.js');
+    if (op === 'rooms') return { t: 'rooms', open: [], active: 0, max: 0 };
+    if (op === 'create') { const j = await p2pMod.hostCreate({ client: S.client, ...body }); if (j.t === 'state') localStorage.setItem('sm_p2p_host', j.room.code); return j; }
+    const code = String(body.code || S.joinCode || '').toUpperCase();
+    if (!p2pMod.isHosting(code) && localStorage.getItem('sm_p2p_host') === code) {
+      try { await p2pMod.hostResume(code); } catch (e) { return { t: 'error', msg: e.message, soft: op === 'poll' }; }
+    }
+    if (p2pMod.isHosting(code)) return p2pMod.hostCall({ op, client: S.client, ...body });
+    return p2pMod.guestCall(code, { op, client: S.client, ...body });
   }
   if (S.net === 'db') {
     // Hosted link: every player's browser runs the rooms code against the page's shared database.
@@ -59,14 +72,22 @@ function seatBody() { return { code: S.saved?.code, token: S.saved?.token }; }
 
 function onState(j) {
   if (!j) return;
+  if (j.t === 'error' && j.soft) {
+    // The host's phone blinked (screen locked, signal dropped). Keep trying quietly; say so once.
+    S.softFails = (S.softFails || 0) + 1;
+    if (S.softFails === 4) toast('Can’t reach the host right now. Their game has to stay open on their phone. Still trying…', true);
+    return false;
+  }
   if (j.t === 'error') { toast(j.msg, true); return false; }
   if (j.t === 'gone') { forget(); toast(j.msg || 'That room has closed.'); history.replaceState(null, '', here()); go('play'); return false; }
   if (j.t === 'closed') { forget(); toast('Room closed. The code is free for the next group.'); history.replaceState(null, '', here()); go('play'); return false; }
   if (j.t === 'kicked') { stopPoll(); toast(j.msg || 'This seat opened on another device.', true); S.data = null; go('home'); return false; }
   if (j.t === 'left') { forget(); go('home'); return false; }
   if (j.t === 'needPin') { S.needPin = true; render(); toast('This game has started. Enter the rejoin PIN shown at role reveal.'); return false; }
-  if (j.t === 'same') { S.offset = j.now - Date.now(); if (S.data) S.data.room.deadline = j.deadline; return true; }
+  if (j.t === 'same') { if (S.softFails >= 4) toast('Back with the host.'); S.softFails = 0; S.offset = j.now - Date.now(); if (S.data) S.data.room.deadline = j.deadline; return true; }
   if (j.t === 'state') {
+    if (S.softFails >= 4) toast('Back with the host.');
+    S.softFails = 0;
     S.offset = j.now - Date.now();
     if (j.you?.token) { S.saved = { code: j.room.code, token: j.you.token, nick: j.you.nick }; if (!S.local) localStorage.setItem(LS.seat, JSON.stringify(S.saved)); }
     const prev = S.data;
@@ -217,6 +238,7 @@ function lobbyView() {
   return `<div class="lobby fade-in"><div class="lobby-top"><div class="bar"><span class="kicker-l">Chai stall · Highway Darwaza</span><button class="btn small ghost" style="color:#fff1cf" data-act="leave">Leave</button></div>
       <div class="code-label">Room code</div>
       <div class="code-tile" aria-label="Room code ${room.code}">${room.code.split('').map((c) => `<span>${c}</span>`).join('')}</div>
+      ${S.net === 'p2p' && !S.local && you.host ? '<p class="host-note">This room lives on your phone. Keep the game open until the season ends: if you close it, everyone waits for you.</p>' : ''}
       <div class="lobby-settings">${S.local ? '<span class="pill">Practice · this device only</span>' : ''}<span class="pill">${room.size} players</span><span class="pill">${room.days} day${room.days > 1 ? 's' : ''}</span><span class="pill">${{ brisk: 'Tez', standard: 'Theek', relaxed: 'Aaram' }[room.pace]} pace</span></div>
       ${S.local ? '' : `<div class="share-row"><a class="btn small gold" href="${wa}" target="_blank" rel="noopener">Send on WhatsApp</a><button class="btn small" data-act="copy" data-v="${esc(url)}">Copy invite link</button></div>`}</div>
     <div class="stall"><div class="panel">${corners()}<h3>Who’s at the stall</h3><p class="small muted" style="margin-top:0">Seats fill as friends join. When the host starts, trades are dealt at random and never re-dealt.</p>
@@ -419,7 +441,7 @@ async function onAct(t, a) {
         break;
       }
       case 'rejoin': { const j = await api('resume', seatBody()); if (onState(j)) startPoll(); break; }
-      case 'leave': { await api('leave', seatBody()); forget(); history.replaceState(null, '', here()); go('play'); break; }
+      case 'leave': { const was = S.saved?.code; await api('leave', seatBody()); if (p2pMod && p2pMod.isHosting(was) && ['lobby', 'done', 'void'].includes(S.data?.room?.state)) { setTimeout(() => p2pMod.stopHosting(true), 20000); localStorage.removeItem('sm_p2p_host'); } forget(); history.replaceState(null, '', here()); go('play'); break; }
       case 'copy': navigator.clipboard?.writeText(t.dataset.v).then(() => toast('Link copied.')).catch(() => toast(t.dataset.v)); break;
       case 'bots': onState(await api('bots', seatBody())); break;
       case 'kick': onState(await api('kick', { ...seatBody(), seat: +t.dataset.seat })); break;
@@ -522,7 +544,7 @@ function confirmRelabel() {
   go(m ? 'play' : 'home');
   // 1) A room server next to the page (Vercel, or the local dev server)?
   const onLink = !!(window.claude && typeof window.claude.use === 'function');
-  if (!onLink) try { const r = await fetch(API, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ op: 'peek', code: 'ZZZZ' }) }); const j = await r.json(); if (j && j.t) S.net = 'server'; } catch { /* no server */ }
+  if (!onLink) try { const r = await fetch(API, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ op: 'peek', code: 'ZZZZ' }) }); const j = await r.json(); if (j && j.t && j.t !== 'nostore') S.net = 'server'; } catch { /* no server */ }
   // 2) Otherwise the hosted game link, whose shared database holds the rooms.
   if (S.net !== 'server') {
     const getUse = () => (window.claude && typeof window.claude.use === 'function' ? window.claude.use.bind(window.claude) : null);
@@ -534,7 +556,7 @@ function confirmRelabel() {
       const { dbStore } = await import('./core/dbstore.js');
       dbStoreObj = dbStore(db); S.net = 'db';
       try { const u = await use('user'); const w = u && typeof u.can === 'function' ? await u.can('data.write') : null; if (w === false) S.readOnly = true; } catch { /* unknown: let writes decide */ }
-    } else S.net = 'none';
+    } else S.net = window.RTCPeerConnection && window.isSecureContext ? 'p2p' : 'none';
   }
   S.offline = S.net === 'none';
   if (S.saved) {
