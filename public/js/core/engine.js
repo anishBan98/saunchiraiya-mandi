@@ -331,7 +331,7 @@ export class Match {
     if (this.over && a.type !== 'ready') return { err: 'The season is over' };
     const ph = this.phase;
     const need = (phase, role) => {
-      if (phase && (Array.isArray(phase) ? !phase.includes(ph) : ph !== phase)) throw new Error('Not now: this is ' + ph);
+      if (phase && (Array.isArray(phase) ? !phase.includes(ph) : ph !== phase)) throw new Error(`Too late for that: the mandi has moved on to ${({ reveal: 'the deal', khabar: 'Khabar', taiyaari: 'Taiyaari', boli: 'the Boli', bazaar: 'the Bazaar', kaamkaaj: 'Kaam-kaaj', hisaab: 'Hisaab', audit: 'the Night of the Ledger', report: 'the report' })[ph] || ph}.`);
       if (role && !role.includes(P.role)) throw new Error('Not your role');
     };
     try {

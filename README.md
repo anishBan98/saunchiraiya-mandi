@@ -10,6 +10,14 @@ You play one of four trades: Kisan, Dukaandaar, Grahak or Mandi Maalik. Over six
 - Leave and rejoin with your name and a 4-digit PIN. If you are away, autopilot keeps your stall open, and after two days a bot takes the seat
 - Practice mode runs the whole game in one browser against bots, with no server at all
 
+## Rooms
+
+- **Make a room**: the host picks 4, 5 or 6 players, a season length and a pace, and gets a 4-character code (letters and digits) to send on WhatsApp.
+- **Open rooms**: every room still waiting for players is listed on the Play screen, so anyone can walk in. When there are none it says so.
+- **Start**: friends join with the code, the invite link, or from the list. Nothing starts on its own. The host taps Start once every seat is taken (or seats bots first), and only then are the trades dealt at random.
+- **50 rooms at a time.** The 4-character codes give about 920,000 combinations, so the cap is about load, not codes. A room stops holding a slot when its game ends, when the host closes it, or after 3 minutes with nobody in it.
+- **Ending**: the host can close the room or end a running game for everyone at any time. The code is freed straight away for the next group. A majority of players can also vote to end.
+
 ## Put it online on Vercel (free)
 
 1. Open https://vercel.com/new/import?s=https://github.com/anishBan98/saunchiraiya-mandi and import the repo. Leave every build setting as it is: there is no build step.
@@ -39,13 +47,15 @@ Node 18 or newer. No dependencies.
 | `public/js/core/engine.js` | The rules. A deterministic `Match` that survives a JSON round trip |
 | `public/js/core/bots.js` | Cautious, balanced, sharp and autopilot players |
 | `public/js/core/rooms.js` | Rooms, seats, PINs, phase clock and bot turns. The same code runs on Vercel and in the browser for practice |
-| `public/js/core/store.js` | Upstash Redis over REST, with a memory fallback |
+| `public/js/core/store.js` | Upstash Redis over REST, with a memory fallback, plus the open-rooms index |
+| `public/js/core/dbstore.js` | The same storage on the hosted game link's shared database, so rooms work there with no server |
 | `api/game.js` | The single Vercel function |
 | `public/js/data.js` | All numbers and content: produce, grades, fees, roads, events, benchmarks |
 | `public/js/phases.js`, `app.js` | The phone client: every screen, drafts and actions |
 | `public/js/art.js` | Hand-drawn SVG: faces, emblems, produce, the sparrow, the Ghanta Ghar, curtains |
 | `public/js/sfx.js` | Every sound is synthesised live with Web Audio. There are no audio files |
-| `public/js/guide.js`, `coach.js` | The swipeable primer, the "Abhi kya karein" coach and the in-game guide |
+| `public/js/landing.js` | The front page (ethos, story, trades, a market day, endings) and the Play screen with the open-rooms board |
+| `public/js/guide.js`, `coach.js` | The "How to play" book, the "Abhi kya karein" coach and the in-game guide |
 
 Fonts are Yatra One, Rozha One and Mukta (SIL Open Font License), self-hosted in `public/fonts`.
 

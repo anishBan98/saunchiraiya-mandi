@@ -20,10 +20,13 @@ const bad = await handle({ op: 'join', code: 'ZZZZ', nick: 'X', client: 'c3' }).
 const nb = await handle({ op: 'bots', code, token: p2.you.token, client: 'c2' }).catch((e) => ({ t: 'error', msg: e.message })); assert.equal(nb.t, 'error'); ok('non-host cannot call bots');
 const p3 = await handle({ op: 'join', code, nick: 'Ravi', client: 'c3' });
 const k = await handle({ op: 'kick', code, token: hTok, client: 'c1', seat: 2 }); assert.equal(k.room.seats.length, 2); ok('host removes a player in the lobby');
-const p3b = await handle({ op: 'poll', code, token: p3.you.token, client: 'c3' }).catch((e) => ({ t: 'error', msg: e.message })); assert.equal(p3b.t, 'error'); ok('removed player loses the seat');
+const p3b = await handle({ op: 'poll', code, token: p3.you.token, client: 'c3' }).catch((e) => ({ t: 'error', msg: e.message })); assert.equal(p3b.t, 'gone'); ok('removed player loses the seat');
 
-// 4. Bots fill, auto start, roles dealt once
-const b = await handle({ op: 'bots', code, token: hTok, client: 'c1' }); assert.equal(b.room.seats.length, 4); assert.ok(b.room.startAt); ok('bots fill empty seats (' + b.room.seats.filter((s) => s.bot).map((s) => s.nick).join(', ') + ')');
+// 4. Host starts; bots fill; roles dealt once
+const early = await handle({ op: 'start', code, token: hTok, client: 'c1' }).catch((e) => ({ t: 'error', msg: e.message })); assert.equal(early.t, 'error'); ok('start refused while seats are empty: ' + early.msg);
+const b = await handle({ op: 'bots', code, token: hTok, client: 'c1' }); assert.equal(b.room.seats.length, 4); assert.ok(!b.room.startAt); ok('full room waits for the host');
+const ns = await handle({ op: 'start', code, token: p2.you.token, client: 'c2' }).catch((e) => ({ t: 'error', msg: e.message })); assert.equal(ns.t, 'error'); ok('non-host cannot start');
+const go = await handle({ op: 'start', code, token: hTok, client: 'c1' }); assert.ok(go.room.startAt); ok('bots fill empty seats (' + b.room.seats.filter((s) => s.bot).map((s) => s.nick).join(', ') + ')');
 adv(4100);
 let s = await handle({ op: 'poll', code, token: hTok, client: 'c1', v: 0 }); assert.equal(s.room.state, 'game'); assert.equal(s.game.phase, 'reveal');
 const roles = s.room.seats.map((x) => x.role).sort().join(''); assert.equal(roles, 'DGKM'); assert.match(s.you.pin, /^\d{4}$/); ok('match starts, roles dealt: ' + s.room.seats.map((x) => x.nick + '=' + x.role).join(' '));
@@ -71,7 +74,7 @@ console.log('  final:', s.game.audit.after.map((r) => `${s.room.seats[r.seat].ni
 // 8. Away player: autopilot + bot takeover across days (3-day room)
 const h2 = await handle({ op: 'create', nick: 'Solo', size: 4, days: 3, pace: 'brisk', client: 'z1' });
 const away = await handle({ op: 'join', code: h2.room.code, nick: 'Ghost', client: 'z2' });
-await handle({ op: 'bots', code: h2.room.code, token: h2.you.token, client: 'z1' });
+await handle({ op: 'start', fill: true, code: h2.room.code, token: h2.you.token, client: 'z1' });
 adv(4100);
 let s2;
 for (let i = 0; i < 600; i++) { adv(2000); s2 = await handle({ op: 'poll', code: h2.room.code, token: h2.you.token, client: 'z1', v: 0 }); if (s2.room.state !== 'game') break; }
@@ -83,9 +86,30 @@ assert.equal(back.room.seats.find((x) => x.nick === 'Ghost').bot, false); ok('re
 // 9. End-match vote needs a majority of humans
 const h3 = await handle({ op: 'create', nick: 'A', size: 4, days: 6, client: 'v1' });
 const v2 = await handle({ op: 'join', code: h3.room.code, nick: 'B', client: 'v2' });
-await handle({ op: 'bots', code: h3.room.code, token: h3.you.token, client: 'v1' }); adv(4100);
+await handle({ op: 'start', fill: true, code: h3.room.code, token: h3.you.token, client: 'v1' }); adv(4100);
 let e1 = await handle({ op: 'endVote', code: h3.room.code, token: h3.you.token, client: 'v1' }); assert.equal(e1.room.state, 'game');
 let e2 = await handle({ op: 'endVote', code: h3.room.code, token: v2.you.token, client: 'v2' }); assert.equal(e2.room.state, 'void'); ok('end vote: 1 of 2 humans is not enough, 2 of 2 voids the match');
+
+
+// 10. Host closes a room: everyone is told, the code is free
+const h4 = await handle({ op: 'create', nick: 'Host', size: 4, days: 1, client: 'w1' });
+const w2 = await handle({ op: 'join', code: h4.room.code, nick: 'Guest', client: 'w2' });
+const nc = await handle({ op: 'close', code: h4.room.code, token: w2.you.token, client: 'w2' }).catch((e) => ({ t: 'error' })); assert.equal(nc.t, 'error'); ok('only the host can close');
+const cl = await handle({ op: 'close', code: h4.room.code, token: h4.you.token, client: 'w1' }); assert.equal(cl.t, 'closed');
+const gp = await handle({ op: 'poll', code: h4.room.code, token: w2.you.token, client: 'w2' }); assert.equal(gp.t, 'gone'); assert.match(gp.msg, /host closed/); ok('host closes the room, the guest is told');
+
+// 11. Open rooms list and the 50-room cap
+const list0 = await handle({ op: 'rooms' });
+const lobbyOpen = list0.open.find((x) => x.code === h4.room.code); assert.ok(!lobbyOpen); ok('closed room is gone from the open list (' + list0.open.length + ' open, ' + list0.active + ' active)');
+const made = [];
+for (let i = list0.active; i < 50; i++) made.push(await handle({ op: 'create', nick: 'R' + i, size: 4, days: 1, client: 'cap' + i }));
+const full = await handle({ op: 'create', nick: 'Late', client: 'late' }).catch((e) => ({ t: 'error', msg: e.message })); assert.equal(full.t, 'error'); ok('51st room refused: ' + full.msg);
+const pr = await handle({ op: 'create', nick: 'Solo', practice: true, client: 'p' }); assert.equal(pr.t, 'state'); ok('practice games never take a slot');
+const list1 = await handle({ op: 'rooms' }); assert.equal(list1.active, 50); assert.ok(list1.open.length >= 1); ok('open rooms list shows waiting rooms');
+await handle({ op: 'close', code: made[0].room.code, token: made[0].you.token, client: made[0].you.token && 'cap' + list0.active });
+const again = await handle({ op: 'create', nick: 'Late', client: 'late' }); assert.equal(again.t, 'state'); ok('closing a room frees a slot for the next group');
+adv(4 * 60e3);
+const list2 = await handle({ op: 'rooms' }); assert.ok(list2.active < 50); ok('idle rooms stop holding slots after 3 minutes');
 
 console.log(`\n${pass} checks passed`);
 Date.now = realNow;

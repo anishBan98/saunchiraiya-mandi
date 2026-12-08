@@ -5,6 +5,7 @@ import { avatarSVG, emblem, produce, bird, lantern, uiIcon, cardBack, towerImg, 
 import * as V from './phases.js';
 import { play, buzz, isMuted, setMuted } from './sfx.js';
 import { codex, coachStrip, closeIcon, backIcon, PHASE_ICON } from './guide.js';
+import { landingView, hubView } from './landing.js';
 
 const app = document.getElementById('app');
 const toastEl = document.getElementById('toast');
@@ -15,6 +16,7 @@ const S = {
   nick: localStorage.getItem(LS.nick) || '', avatar: localStorage.getItem(LS.avatar) || AVATARS[Math.floor(Math.random() * 8)].id,
   create: { size: 4, days: 6, pace: 'standard' }, joinCode: '', pin: '', needPin: false,
   introSeen: !!localStorage.getItem(LS.intro), introStep: 0, codex: { page: 'story' },
+  net: 'pending', rooms: null, readOnly: false,
   data: null, v: 0, offset: 0, tab: 'mandi', drafts: {}, phaseKey: '', busy: false, polling: null, lastBanner: '', seenFeed: 0,
 };
 localStorage.setItem(LS.client, S.client);
@@ -24,11 +26,26 @@ let localMod = null;
 let API = '/api/game';
 try { API = new URL('api/game', location.origin + '/').href; } catch { /* sandboxed copy: practice only */ }
 const here = () => location.origin + location.pathname.replace(/\/join\/[A-Za-z0-9]{4}$/, '/');
+let dbStoreObj = null;
+let queue = Promise.resolve();
 async function api(op, body = {}) {
   if (S.local) {
     // Practice mode: the same rooms code runs in this browser with an in-memory store.
     localMod ||= await import('./core/rooms.js');
-    try { return await localMod.handle({ op, client: S.client, ...body }); } catch (e) { return { t: 'error', msg: e.message }; }
+    try { return await localMod.handle({ op, client: S.client, practice: true, ...body }); } catch (e) { return { t: 'error', msg: e.message }; }
+  }
+  if (S.net === 'db') {
+    // Hosted link: every player's browser runs the rooms code against the page's shared database.
+    // One request at a time from this tab, so a poll never overwrites this tab's own move.
+    localMod ||= await import('./core/rooms.js');
+    const run = async () => {
+      try { return await localMod.handle({ op, client: S.client, ...body }, dbStoreObj); } catch (e) {
+        if (e && e.code === 'invalid_argument' && /create|join|act|start|bots/.test(op)) { S.readOnly = true; return { t: 'error', msg: 'This link is view-only for you. Ask whoever shared it to make you a Contributor.' }; }
+        if (e && e.code === 'quota_exceeded') return { t: 'error', msg: 'The room board is full. Try again in a little while.' };
+        return { t: 'error', msg: e?.message && !e.code ? e.message : 'The mandi lost its connection for a moment. Try again.' };
+      }
+    };
+    const p = queue.then(run, run); queue = p.catch(() => {}); return p;
   }
   const res = await fetch(API, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ op, client: S.client, ...body }) });
   const j = await res.json().catch(() => ({ t: 'error', msg: 'The mandi server did not answer.' }));
@@ -39,7 +56,8 @@ function seatBody() { return { code: S.saved?.code, token: S.saved?.token }; }
 function onState(j) {
   if (!j) return;
   if (j.t === 'error') { toast(j.msg, true); return false; }
-  if (j.t === 'gone') { forget(); toast('That room has closed.'); go('home'); return false; }
+  if (j.t === 'gone') { forget(); toast(j.msg || 'That room has closed.'); history.replaceState(null, '', here()); go('play'); return false; }
+  if (j.t === 'closed') { forget(); toast('Room closed. The code is free for the next group.'); history.replaceState(null, '', here()); go('play'); return false; }
   if (j.t === 'kicked') { stopPoll(); toast(j.msg || 'This seat opened on another device.', true); S.data = null; go('home'); return false; }
   if (j.t === 'left') { forget(); go('home'); return false; }
   if (j.t === 'needPin') { S.needPin = true; render(); toast('This game has started. Enter the rejoin PIN shown at role reveal.'); return false; }
@@ -69,12 +87,13 @@ function startPoll() {
     } catch { /* offline: try again */ }
     const lobby = S.data?.room?.state === 'lobby';
     const done = ['done', 'void'].includes(S.data?.room?.state);
-    S.polling = setTimeout(loop, document.hidden ? 4000 : done ? 6000 : lobby ? 1800 : 1300);
+    const slow = S.net === 'db' && !S.local ? 1.5 : 1;
+    S.polling = setTimeout(loop, slow * (document.hidden ? 4000 : done ? 6000 : lobby ? 1800 : 1300));
   };
   S.polling = setTimeout(loop, 200);
 }
 function stopPoll() { clearTimeout(S.polling); S.polling = null; }
-function forget() { if (!S.local) localStorage.removeItem(LS.seat); S.local = false; S.saved = null; S.data = null; S.v = 0; stopPoll(); }
+function forget() { if (!S.local) localStorage.removeItem(LS.seat); S.practice = false; S.local = false; S.saved = null; S.data = null; S.v = 0; stopPoll(); }
 
 const ACT_SND = { bids: 'seal', upgrade: 'coin', godownPost: 'coin', asks: 'tap', wanted: 'seal', lot: 'tap', plan: 'coin', fee: 'seal', jaanch: 'flip', ready: 'tap', relabel: 'err' };
 async function act(a) {
@@ -87,7 +106,29 @@ async function act(a) {
 // ---------- UI plumbing ----------
 let toastT;
 function toast(msg, err = false) { toastEl.textContent = msg; toastEl.className = 'show' + (err ? ' err' : ''); clearTimeout(toastT); toastT = setTimeout(() => { toastEl.className = ''; }, 3200); }
-function go(screen) { S.screen = screen; S.guide = false; render(); window.scrollTo({ top: 0 }); }
+function go(screen) { S.screen = screen; S.guide = false; render(); window.scrollTo({ top: 0 }); if (screen === 'play') watchRooms(); if (screen === 'home') revealOnScroll(); }
+
+// Open-rooms board: refreshed while the Play screen is up.
+let roomsT = null;
+async function watchRooms() {
+  clearTimeout(roomsT);
+  if (S.screen !== 'play') return;
+  if (S.net === 'db' || S.net === 'server') {
+    const was = S.local; S.local = false;
+    const j = await api('rooms').catch(() => null); S.local = was;
+    if (j && j.t === 'rooms') { S.rooms = j; if (S.screen === 'play' && !S.guide) render(); }
+  }
+  roomsT = setTimeout(watchRooms, document.hidden ? 15000 : 6000);
+}
+// Landing page: sections drift in as they scroll into view.
+let io = null;
+function revealOnScroll() {
+  io?.disconnect();
+  const els = app.querySelectorAll('.landing .rv');
+  if (!('IntersectionObserver' in window) || matchMedia('(prefers-reduced-motion: reduce)').matches) { els.forEach((e) => e.classList.add('in')); return; }
+  io = new IntersectionObserver((es) => es.forEach((e) => { if (e.isIntersecting) { e.target.classList.add('in'); io.unobserve(e.target); } }), { rootMargin: '0px 0px -8% 0px', threshold: 0.12 });
+  els.forEach((e) => io.observe(e));
+}
 
 function banner(g) {
   const p = PHASES.find((x) => x.id === g.phase);
@@ -117,10 +158,11 @@ function render() {
   const focus = document.activeElement;
   const fKey = focus?.dataset?.bind; const sel = focus && 'selectionStart' in focus ? [focus.selectionStart, focus.selectionEnd] : null;
   app.classList.toggle('wide', S.screen === 'room' && !!S.data?.game);
-  app.classList.toggle('full', S.screen === 'home');
+  app.classList.toggle('full', S.screen === 'home' || S.screen === 'play');
   app.classList.toggle('anim', !!S.animNext || S.screen !== 'room'); S.animNext = false;
   let html = '';
-  if (S.screen === 'home') html = homeView() + (S.guide ? codex(S.codex) : '');
+  if (S.screen === 'home') html = landingView({ saved: S.saved, soundBtn }) + (S.guide ? codex(S.codex) : '');
+  else if (S.screen === 'play') html = hubView({ net: S.net, rooms: S.rooms, readOnly: S.readOnly, saved: S.saved, soundBtn }) + (S.guide ? codex(S.codex) : '');
   else if (S.screen === 'create') html = createView();
   else if (S.screen === 'join') html = joinView();
   else if (S.screen === 'room' && S.data) html = S.data.room.state === 'lobby' ? lobbyView() : gameView();
@@ -128,58 +170,16 @@ function render() {
   app.innerHTML = html;
   if (fKey) { const el = app.querySelector(`[data-bind="${CSS.escape(fKey)}"]`); if (el) { el.focus(); if (sel && el.type !== 'range' && el.type !== 'number') try { el.setSelectionRange(...sel); } catch {} } }
   tickTimer();
+  if (S.screen === 'home') revealOnScroll();
 }
 
 // ---------- Title screen ----------
 const soundBtn = (cls = 'icon-btn') => `<button class="${cls}" data-act="mute" aria-pressed="${!isMuted()}" aria-label="${isMuted() ? 'Turn sound on' : 'Turn sound off'}">${uiIcon(isMuted() ? 'sound-off' : 'sound-on', 26)}</button>`;
-function homeView() {
-  const sv = S.saved;
-  if (!S.introSeen) return introView();
-  return `<div class="title-screen">
-    <div class="ts-sky"><i class="ts-stars"></i><img class="ts-moon" src="img/ui/moon.webp" alt=""></div>
-    <div class="ts-sound">${soundBtn()}</div>
-    <header class="ts-head"><h1 style="margin:0"><img class="wordmark-img" src="img/wordmark.svg" alt="Saunchiraiya Mandi" width="720" height="250"></h1><p class="ts-tag">Six market days · one golden sparrow</p></header>
-    <div class="ts-stage" aria-hidden="true">
-      <div class="ts-board"><img src="img/board.webp" alt=""></div>
-      ${towerImg(210).replace('class="tower-img"', 'class="ts-tower"')}
-      <div class="ts-bird">${bird(58, 'hum')}</div>
-      <img class="ts-cast" src="img/cast/lineup.webp" alt="">
-    </div>
-    <nav class="ts-menu">
-      ${sv ? `<div class="rejoin-banner"><span>Your game <b>${esc(sv.code)}</b> is still running.</span><button class="btn small gold" data-act="rejoin">Rejoin</button></div>` : ''}
-      ${S.offline ? `<button class="btn primary xl block" data-act="goPractice">Play against bots</button><p class="offline-note">This copy runs in your browser. Rooms with friends open once the game is on its own server.</p>` : `<button class="btn primary xl block" data-act="goCreate">Open a room</button>
-      <div class="pair"><button class="btn" data-act="goJoin">Join with a code</button><button class="btn blue" data-act="goPractice">Practise with bots</button></div>`}
-      <button class="ts-link" data-act="codex">How the mandi works</button>
-    </nav>
-    <footer class="ts-foot">4 to 6 players · about an hour · nothing to install</footer>
-  </div>`;
-}
-
-// ---------- First-launch cinematic ----------
-const SCENES = [
-  { k: 'Saunchiraiya, this season', h: 'Where the desert road meets the Ganga plains', p: 'Camel carts from Rajasthan, mango crates from Awadh, and one mandi in between. Every evening its lanes light up under the Ghanta Ghar.', art: () => '<img class="full" src="img/keyart-scene.webp" alt="">' },
-  { k: 'The old story', h: 'A golden sparrow who sings only for honest scales', p: 'She has sat on the clock tower longer than anyone remembers. This season too many Grade A lots turned out to be Grade C, and she has gone quiet.', art: () => `<span class="glow"></span><div class="center" style="position:relative">${towerImg(300).replace('class="tower-img"', 'class="tower-img" style="height:min(46vh,320px);display:block"')}<div style="position:absolute;top:-26px;left:50%;transform:translateX(-46%);width:76px">${bird(76, 'silent')}</div></div>` },
-  { k: 'The people of the mandi', h: 'Four trades. You will be dealt one.', p: 'The Kisan who grows it, the Dukaandaar who sells it, the Grahak who feeds a household, and the Maalik who keeps the scales. Everyone plays at the same time.', art: () => '<span class="glow"></span><img class="center" src="img/cast/lineup.webp" alt="">' },
-  { k: 'Six market days', h: 'Sealed bids. Hidden grades. One ledger at the end.', p: 'Bluff if you dare. The Maalik can inspect any lot, and on the last night every chit is turned over. Bring her song back.', art: () => `<span class="glow"></span><div class="intro-cards">${['K', 'D', 'G', 'M'].map((r) => cardBack(r)).join('')}</div>`, last: true },
-];
-function introView() {
-  const i = S.introStep || 0;
-  clearTimeout(S.introT);
-  if (i < SCENES.length - 1) S.introT = setTimeout(() => { if (!S.introSeen && S.screen === 'home') { S.introStep = i + 1; render(); } }, 7000);
-  return `<div class="intro" data-act="introNext" role="dialog" aria-label="Introduction">
-    ${SCENES.map((sc, k) => `<section class="intro-scene ${k === i ? 'on' : ''}" aria-hidden="${k !== i}"><div class="intro-art">${k === i || k === i + 1 ? sc.art() : ''}</div>
-      <div class="intro-copy"><div class="k">${sc.k}</div><h2>${sc.h}</h2><p>${sc.p}</p>${sc.last ? '<button class="btn primary xl intro-enter" data-act="introDone">Enter the mandi</button>' : ''}</div></section>`).join('')}
-    <button class="intro-skip" data-act="introDone">Skip</button>
-    ${i < SCENES.length - 1 ? '<div class="intro-tap">Tap to continue</div>' : ''}
-    <div class="intro-prog">${SCENES.map((_, k) => `<i class="${k < i ? 'done' : k === i ? 'on' : ''}"></i>`).join('')}</div>
-  </div>`;
-}
-
 function avatarPicker(taken = []) {
   return `<div class="avatar-grid">${AVATARS.map((a) => `<button type="button" class="avatar-pick" data-act="pickAvatar" data-id="${a.id}" aria-pressed="${S.avatar === a.id}" ${taken.includes(a.id) && S.avatar !== a.id ? 'disabled' : ''}>${avatarSVG(a, 58, { k: 'pk' })}<span>${a.name}</span></button>`).join('')}</div>`;
 }
 function screenHead(title, sub) {
-  return `<div class="screen-head"><button class="icon-btn" data-act="home" aria-label="Back to the title screen">${backIcon()}</button><div><h2>${title}</h2>${sub ? `<div class="sub">${sub}</div>` : ''}</div></div>`;
+  return `<div class="screen-head"><button class="icon-btn" data-act="home" aria-label="Back">${backIcon()}</button><div><h2>${title}</h2>${sub ? `<div class="sub">${sub}</div>` : ''}</div></div>`;
 }
 function createView() {
   const c = S.create;
@@ -217,10 +217,15 @@ function lobbyView() {
       <div class="code-tile" aria-label="Room code ${room.code}">${room.code.split('').map((c) => `<span>${c}</span>`).join('')}</div>
       <div class="lobby-settings">${S.local ? '<span class="pill">Practice · this device only</span>' : ''}<span class="pill">${room.size} players</span><span class="pill">${room.days} day${room.days > 1 ? 's' : ''}</span><span class="pill">${{ brisk: 'Tez', standard: 'Theek', relaxed: 'Aaram' }[room.pace]} pace</span></div>
       ${S.local ? '' : `<div class="share-row"><a class="btn small gold" href="${wa}" target="_blank" rel="noopener">Send on WhatsApp</a><button class="btn small" data-act="copy" data-v="${esc(url)}">Copy invite link</button></div>`}</div>
-    <div class="stall"><div class="panel">${corners()}<h3>Who’s at the stall</h3><p class="small muted" style="margin-top:0">Trades are dealt at random once every seat is taken, and never re-dealt.</p>
+    <div class="stall"><div class="panel">${corners()}<h3>Who’s at the stall</h3><p class="small muted" style="margin-top:0">Seats fill as friends join. When the host starts, trades are dealt at random and never re-dealt.</p>
       <div class="benches">${room.seats.map((s) => `<div class="bench ${S.seenSeats?.has(s.nick) ? '' : 'new'}">${avatarSVG(AVATARS.find((a) => a.id === s.avatar), 64)}<div class="nick">${esc(s.nick)}</div>${s.bot ? '<span class="bot-tag">bot</span>' : s.host ? '<span class="tag">host</span>' : s.i === you.seat ? '<span class="tag">you</span>' : '<span class="tag">&nbsp;</span>'}${s.away ? '<div class="tiny muted">stepped away</div>' : ''}${you.host && s.i !== you.seat && !startIn ? `<button class="x" data-act="kick" data-seat="${s.i}" aria-label="Remove ${esc(s.nick)}">${closeIcon()}</button>` : ''}</div>`).join('')}
         ${Array.from({ length: empty }, () => `<div class="bench empty"><div class="seat"><img src="img/ui/hourglass.webp" alt=""></div><div class="nick">Khaali</div><span class="tag">&nbsp;</span></div>`).join('')}</div>
-      ${startIn != null ? `<div class="countdown">Dealing the trades in ${startIn}…</div>` : you.host && empty ? `<button class="btn blue block" data-act="bots">Seat ${empty} bot${empty > 1 ? 's' : ''} in the empty place${empty > 1 ? 's' : ''}</button><p class="cta-note">Or wait for friends to join with the code.</p>` : empty ? `<p class="cta-note">Waiting for ${empty} more. The host can call in bots.</p>` : ''}
+      ${startIn != null ? `<div class="countdown">Dealing the trades in ${startIn}…</div>`
+        : you.host ? (empty
+          ? `<button class="btn primary block xl" disabled>Start the game</button><p class="cta-note">${empty} seat${empty > 1 ? 's' : ''} still empty. Wait for friends to join with the code, or seat bots.</p><div class="lobby-actions"><button class="btn blue" data-act="bots">Seat ${empty} bot${empty > 1 ? 's' : ''}</button><button class="btn gold" data-act="startFill" ${S.busy ? 'disabled' : ''}>Bots in, start now</button></div>`
+          : `<button class="btn primary block xl" data-act="start" ${S.busy ? 'disabled' : ''}>Start the game</button><p class="cta-note">Every seat is taken. Trades are dealt at random the moment you start.</p>`)
+        : `<p class="cta-note waiting">${empty ? `Waiting for ${empty} more. ` : 'Everyone is here. '}The host starts the game.</p>`}
+      ${you.host && startIn == null ? `<button class="btn small ghost block lobby-close" data-act="closeRoom">${S.drafts.closeOk ? 'Tap again to close the room' : 'Close the room and free the code'}</button>` : ''}
     </div>
     <div class="panel">${corners()}<h3>Change your face</h3>${avatarPicker(taken)}</div></div></div>`;
 }
@@ -245,7 +250,7 @@ function gameView() {
       <div class="score-chip">${myRank ? `<b>${myRank.score.toFixed(1)}</b><span>rank ${myRank.rank} of ${room.seats.length}</span>` : emblem(me.role, 34)}</div></div>
       ${p ? `<div class="rail" aria-label="Phase ${phaseIdx(ph) + 1} of 6">${PHASES.map((x, i) => `<span class="rm ${i < phaseIdx(ph) ? 'done' : i === phaseIdx(ph) ? 'now' : ''}" title="${x.name}">${uiIcon(PHASE_ICON[x.id], 21)}</span>`).join('')}</div>` : ''}</header>`;
   let body = '';
-  if (room.state === 'void') body = `<div class="content"><div class="panel">${corners()}<h3>The match was ended by a vote</h3><p>No result is recorded. Thank you for coming to the mandi.</p><button class="btn primary" data-act="home">Back to the gate</button></div></div>`;
+  if (room.state === 'void') body = `<div class="content"><div class="panel">${corners()}<h3>The match was ended by a vote</h3><p>No result is recorded, and the room code is free again. Thank you for coming to the mandi.</p><button class="btn primary" data-act="leave">Back to the gate</button></div></div>`;
   else if (S.tab === 'mandi') body = phaseBody(c);
   else if (S.tab === 'board') body = `<div class="content fade-in">${boardTab(c)}</div>`;
   else if (S.tab === 'khabar') body = `<div class="content fade-in">${feedTab(c)}</div>`;
@@ -293,7 +298,7 @@ function boardTab(c) {
     <div class="panel">${corners()}<h3>Lots today</h3>${game.lots.map((l) => `<div class="row small" style="padding:.25rem 0;flex-wrap:nowrap">${produce(l.comm, 26)} <span>${l.qty} ${cname(l.comm)} ${grade(l.decl)} · ${l.npc ? 'NPC farmers' : esc(c.room.seats[l.seller].nick)}${l.sold != null ? ` · sold ${l.sold}` : ''}</span></div>`).join('') || '<div class="empty-note">No lots.</div>'}</div>
     <div class="panel">${corners()}<h3>Settings</h3><div class="row between" style="flex-wrap:nowrap"><span>Mandi sounds and haptics</span><button class="snd" data-act="mute" aria-pressed="${!isMuted()}">${uiIcon(isMuted() ? 'sound-off' : 'sound-on', 24)}${isMuted() ? 'Off' : 'On'}</button></div>
       <div class="row" style="margin-top:.7rem"><button class="btn small ghost" data-act="guide">Open the guide</button>${c.room.state === 'game' ? `<button class="btn small ghost" data-act="leave">Step away</button>` : ''}</div></div>
-    ${c.room.state === 'game' ? `<div class="panel">${corners()}<h3>End the match early</h3><p class="small muted">Needs more than half of the human players. An ended match records no result.</p><button class="btn small ${c.you.voted ? 'gold' : 'ghost'}" data-act="endVote">${c.you.voted ? 'Withdraw my vote' : 'Vote to end'} · ${c.room.endVotes}</button></div>` : ''}`;
+    ${c.room.state === 'game' ? `<div class="panel">${corners()}<h3>End the match early</h3><p class="small muted">Needs more than half of the human players. An ended match records no result.</p><button class="btn small ${c.you.voted ? 'gold' : 'ghost'}" data-act="endVote">${c.you.voted ? 'Withdraw my vote' : 'Vote to end'} · ${c.room.endVotes}</button>${c.you.host && !S.local ? `<p class="small muted" style="margin:.8rem 0 .4rem">As host you can also end it for everyone. The room code is freed for the next group straight away.</p><button class="btn small primary" data-act="closeRoom">${S.drafts.closeOk ? 'Tap again to end for everyone' : 'End the game for everyone'}</button>` : ''}</div>` : ''}`;
 }
 function feedList(c, n = 80) {
   return `<ul class="feed">${c.game.feed.slice(-n).reverse().map((f) => `<li><span class="d">D${f.day}</span><span class="${f.kind}">${esc(f.text)}</span></li>`).join('')}</ul>`;
@@ -366,11 +371,27 @@ app.addEventListener('click', async (e) => {
   if (sg) { const raw = sg.dataset.v; setPath(S.drafts, sg.dataset.seg, isNaN(+raw) || raw === '' ? raw : +raw); render(); return; }
   const t = e.target.closest('[data-act]'); if (!t) return;
   const a = t.dataset.act;
+  // Moves that send several actions (all lots, all bids) finish before the next move starts,
+  // so a quick "I'm ready" can never slip in between and end the phase halfway through a save.
+  if (MOVES.has(a)) return serial(() => onAct(t, a));
+  return onAct(t, a);
+});
+const MOVES = new Set(['ready', 'saveLots', 'savePlan', 'saveOffers', 'saveFee', 'jaanchLot', 'jaanchStock', 'saveGodown', 'saveWanted', 'saveBids', 'saveAsks', 'relabel', 'tile', 'buy', 'endVote', 'start', 'startFill', 'closeRoom', 'bots', 'kick', 'leave']);
+let moveChain = Promise.resolve();
+function serial(fn) { const p = moveChain.then(fn, fn); moveChain = p.catch(() => {}); return p; }
+async function onAct(t, a) {
   const d = S.drafts;
   try {
     switch (a) {
-      case 'home': forget(); S.needPin = false; go('home'); break;
+      case 'home': forget(); S.needPin = false; go(S.screen === 'play' ? 'home' : 'play'); break;
+      case 'goPlay': play('bell'); go('play'); break;
       case 'goCreate': S.practice = false; go('create'); break;
+      case 'joinOpen': S.joinCode = String(t.dataset.v || '').toUpperCase().slice(0, 4); S.needPin = false; go('join'); break;
+      case 'start': case 'startFill': { S.busy = true; render(); const j = await api('start', { ...seatBody(), fill: a === 'startFill' }); S.busy = false; if (!onState(j)) render(); else play('bell'); break; }
+      case 'closeRoom': {
+        if (!S.drafts.closeOk) { S.drafts.closeOk = true; toast('Tap again to end the game for everyone and free the code.', true); render(); setTimeout(() => { S.drafts.closeOk = false; }, 4000); break; }
+        onState(await api('close', seatBody())); break;
+      }
       case 'goPractice': S.practice = true; go('create'); break;
       case 'goJoin': S.needPin = false; go('join'); break;
       case 'pickAvatar': S.avatar = t.dataset.id; localStorage.setItem(LS.avatar, S.avatar); if (S.screen === 'room') await api('avatar', { ...seatBody(), avatar: S.avatar }).then(onState); else render(); break;
@@ -381,7 +402,7 @@ app.addEventListener('click', async (e) => {
         S.local = !!S.practice;
         const j = await api('create', { nick: S.nick, avatar: S.avatar, ...S.create }); S.busy = false;
         if (onState(j)) {
-          if (S.local) { onState(await api('bots', seatBody())); } else history.replaceState(null, '', '?join=' + j.room.code);
+          if (S.local) { onState(await api('start', { ...seatBody(), fill: true })); } else history.replaceState(null, '', '?join=' + j.room.code);
           startPoll();
         } else render();
         break;
@@ -395,7 +416,7 @@ app.addEventListener('click', async (e) => {
         break;
       }
       case 'rejoin': { const j = await api('resume', seatBody()); if (onState(j)) startPoll(); break; }
-      case 'leave': { await api('leave', seatBody()); forget(); history.replaceState(null, '', here()); go('home'); break; }
+      case 'leave': { await api('leave', seatBody()); forget(); history.replaceState(null, '', here()); go('play'); break; }
       case 'copy': navigator.clipboard?.writeText(t.dataset.v).then(() => toast('Link copied.')).catch(() => toast(t.dataset.v)); break;
       case 'bots': onState(await api('bots', seatBody())); break;
       case 'kick': onState(await api('kick', { ...seatBody(), seat: +t.dataset.seat })); break;
@@ -405,8 +426,6 @@ app.addEventListener('click', async (e) => {
       case 'codex': S.guide = true; S.codex = { page: 'story' }; render(); break;
       case 'codexPage': S.codex = { page: t.dataset.v }; render(); app.querySelector('[data-codex-page]')?.scrollTo({ top: 0 }); play('tap'); break;
       case 'closeGuide': S.guide = false; render(); break;
-      case 'introNext': if (S.introStep < 3) { S.introStep++; render(); } break;
-      case 'introDone': clearTimeout(S.introT); S.introSeen = true; localStorage.setItem(LS.intro, '1'); play('bell'); render(); break;
       case 'ready': await act({ type: 'ready', value: t.dataset.v === '1' }); break;
       case 'endVote': onState(await api('endVote', seatBody())); break;
       // Kisan
@@ -468,7 +487,7 @@ app.addEventListener('click', async (e) => {
       }
     }
   } catch (err) { console.error(err); toast('That didn’t go through. Try again.', true); S.busy = false; }
-});
+}
 function confirmRelabel() {
   if (S.drafts.relabelOk) return true;
   S.drafts.relabelOk = true;
@@ -479,15 +498,32 @@ function confirmRelabel() {
 // ---------- Boot ----------
 (async function boot() {
   const m = location.pathname.match(/\/join\/([A-Za-z0-9]{4})$/) || location.search.match(/[?&]join=([A-Za-z0-9]{4})/);
-  // Is the online room server here? (A static copy of the game only offers practice.)
-  try { const r = await fetch(API, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ op: 'peek', code: 'ZZZZ' }) }); const j = await r.json(); S.offline = !(j && j.t); } catch { S.offline = true; }
+  if (m) S.joinCode = m[1].toUpperCase();
+  go(m ? 'play' : 'home');
+  // 1) A room server next to the page (Vercel, or the local dev server)?
+  const onLink = !!(window.claude && typeof window.claude.use === 'function');
+  if (!onLink) try { const r = await fetch(API, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ op: 'peek', code: 'ZZZZ' }) }); const j = await r.json(); if (j && j.t) S.net = 'server'; } catch { /* no server */ }
+  // 2) Otherwise the hosted game link, whose shared database holds the rooms.
+  if (S.net !== 'server') {
+    const getUse = () => (window.claude && typeof window.claude.use === 'function' ? window.claude.use.bind(window.claude) : null);
+    let use = getUse();
+    for (let i = 0; i < 10 && !use && location.protocol !== 'file:' && !/^(localhost|127\.)/.test(location.hostname); i++) { await new Promise((r) => setTimeout(r, 250)); use = getUse(); }
+    let db = null;
+    if (use) { try { db = await Promise.race([use('db'), new Promise((r) => setTimeout(() => r(null), 25000))]); } catch { db = null; } }
+    if (db) {
+      const { dbStore } = await import('./core/dbstore.js');
+      dbStoreObj = dbStore(db); S.net = 'db';
+      try { const u = await use('user'); const w = u && typeof u.can === 'function' ? await u.can('data.write') : null; if (w === false) S.readOnly = true; } catch { /* unknown: let writes decide */ }
+    } else S.net = 'none';
+  }
+  S.offline = S.net === 'none';
   if (S.saved) {
     const j = await api('resume', seatBody()).catch(() => null);
     if (j && j.t === 'state' && (!m || m[1].toUpperCase() === j.room.code)) { onState(j); startPoll(); return; }
     if (!j || j.t !== 'state') forget();
   }
-  if (m) { S.joinCode = m[1].toUpperCase(); go('join'); return; }
-  go('home');
+  if (m && S.net !== 'none') { go('join'); return; }
+  if (S.screen === 'play') watchRooms(); else render();
 })();
 document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && S.guide) { S.guide = false; render(); } });
 document.addEventListener('visibilitychange', () => { if (!document.hidden && S.saved && S.polling) { clearTimeout(S.polling); startPoll(); } });

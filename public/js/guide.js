@@ -6,7 +6,7 @@ import { COACH } from './coach.js';
 import { grade, roleName } from './ui.js';
 
 export const PHASE_ICON = { khabar: 'megaphone', taiyaari: 'scroll', boli: 'bell', bazaar: 'bags', kaamkaaj: 'package', hisaab: 'ledger' };
-const PHASE_LINE = {
+export const PHASE_LINE = {
   khabar: 'Dhapu Bua reads the day’s news on the loudspeaker: today’s bhaav, what the town wants, what is arriving.',
   taiyaari: 'Kisans declare grades and hidden reserves. The Grahak pins a wanted list. The Maalik sets tomorrow’s fee and can inspect.',
   boli: 'Dukaandaars seal bids for the lots in red lac. Highest price fills first, each paying its own bid.',
@@ -15,7 +15,7 @@ const PHASE_LINE = {
   hisaab: 'The day is settled into your bahi, and the leaderboard moves.',
 };
 const SCORE_NAMES = { K: ['Return on capital', 'Sell-through', 'Quality'], D: ['Return on capital', 'Inventory', 'Customers'], G: ['Basket', 'Value for money', 'Savings'], M: ['Return on fund', 'Throughput', 'Market trust'] };
-const TRADE_LINE = {
+export const TRADE_LINE = {
   K: 'Grows the goods and brings one lot per crop to the Boli each morning. Only the Kisan knows its true grade.',
   D: 'Buys lots at the sealed Boli and sells from a dukaan in Rangeen Bazaar. Stock that sits too long rots.',
   G: 'Feeds a household on a fixed purse. Posts a wanted list each morning with a hidden top price.',
