@@ -19,15 +19,6 @@ export function landingView({ saved, soundBtn }) {
   const lanterns = Array.from({ length: 9 }, (_, i) => `<img class="lan" style="--k:${i};--y:${Math.round(Math.sin(i / 8 * Math.PI) * 52)}px" src="img/ui/lantern.webp" alt="">`).join('');
   const feathers = Array.from({ length: 7 }, (_, i) => `<img class="fe" style="--k:${i}" src="img/ui/feather.webp" alt="">`).join('');
   const chits = [['tomato', 'A', 'A'], ['onion', 'B', 'B'], ['mango', 'A', 'C'], ['milk', 'B', 'B'], ['paneer', 'A', 'A'], ['potato', 'C', 'C']];
-  const VIG = {
-    khabar: `<div class="vg vg-khabar">${uiIcon('megaphone', 120)}<i class="ring r1"></i><i class="ring r2"></i><i class="ring r3"></i>
-      <span class="tag t1">${produce('tomato', 44)}<b>₹28 ▲</b></span><span class="tag t2">${produce('onion', 44)}<b>₹19 ▼</b></span><span class="tag t3">${produce('mango', 44)}<b>₹64 ▲</b></span></div>`,
-    taiyaari: `<div class="vg vg-taiyaari">${uiIcon('scroll', 120)}<div class="crate">${produce('potato', 56)}</div>${grade('A', 'g1')}${grade('B', 'g2')}</div>`,
-    boli: `<div class="vg vg-boli">${uiIcon('bell', 110)}<span class="sl s1">${seal(64, '₹')}</span><span class="sl s2">${seal(64, '₹')}</span><span class="sl s3">${seal(64, '₹')}</span></div>`,
-    bazaar: `<div class="vg vg-bazaar">${uiIcon('bags', 120)}${Array.from({ length: 6 }, (_, i) => `<img class="cn" style="--k:${i}" src="img/ui/coin.webp" alt="">`).join('')}</div>`,
-    kaamkaaj: `<div class="vg vg-kaam">${['seed', 'cold', 'crates', 'crowd', 'lanterns'].map((n, i) => `<span class="tl" style="--k:${i}">${stone(n, 62)}</span>`).join('')}</div>`,
-    hisaab: `<div class="vg vg-hisaab">${uiIcon('ledger', 120)}<b class="tally" data-tally>₹0</b></div>`,
-  };
   return `<div class="story" data-story>
   <div class="st-rope" aria-hidden="true"><i class="st-fill"></i><span class="st-rider">${flyingBird(40)}</span>${STOPS.map((x, i) => `<b style="--k:${i}" title="${x}"></b>`).join('')}</div>
   <div class="st-sound">${soundBtn()}</div>
@@ -43,7 +34,7 @@ export function landingView({ saved, soundBtn }) {
       <nav class="h-menu">
         ${saved ? `<div class="rejoin-banner"><span>Your game <b>${esc(saved.code)}</b> is still running.</span><button class="btn small gold" data-act="rejoin">Rejoin</button></div>` : ''}
         <button class="btn primary xl block lp-play" data-act="goPlay">Play</button>
-        <button class="btn ghost block lp-how" data-act="codex">${uiIcon('scroll', 30)}<span>How to play</span></button>
+        <button class="btn ghost block lp-how" data-act="codex"><img class="lp-mi" src="img/motif/taiyaari.webp" alt=""><span>How to play</span></button>
       </nav>
     </div>
   </section>
@@ -81,12 +72,14 @@ export function landingView({ saved, soundBtn }) {
     <div class="st-pin">
       <p class="st-kick">Ek din ki mandi</p>
       <div class="dial">
-        <div class="dial-face"></div>
-        <i class="dial-hand"></i>
-        ${PHASES.map((p, i) => `<button class="dial-m" style="--k:${i}" data-act="lpPhase" data-v="${i}" aria-label="${p.name}">${uiIcon(PHASE_ICON[p.id], 40)}</button>`).join('')}
-        <div class="dial-core">${PHASES.map((p, i) => `<div class="vgw" data-i="${i}">${VIG[p.id]}</div>`).join('')}</div>
+        <img class="sd-face" src="img/motif/sundial-face.webp" alt="">
+        <div class="sd-lotus" aria-hidden="true"><img src="img/motif/sundial-lotus.webp" alt=""><i class="sd-sweep"></i></div>
+        <i class="sd-shadow" aria-hidden="true"></i>
+        <img class="sd-sun" src="img/motif/sundial-sun.webp" alt="">
+        <div class="sd-petals" aria-hidden="true"></div>
+        ${PHASES.map((p, i) => `<button class="dial-m" style="--k:${i}" data-act="lpPhase" data-v="${i}" aria-label="${p.name}"><img src="img/motif/${p.id}.webp" alt=""></button>`).join('')}
       </div>
-      <div class="day-cap">${PHASES.map((p, i) => `<div class="dc" data-i="${i}"><b>${p.name}</b><span>${DAY_LINE[p.id]}</span></div>`).join('')}</div>
+      <div class="day-cap">${PHASES.map((p, i) => `<div class="dc" data-i="${i}"><small>${DEV[i]} / ६</small><b>${p.name}</b><span>${DAY_LINE[p.id]}</span>${i === 5 ? '<em class="tally" data-tally>₹0</em>' : ''}</div>`).join('')}</div>
     </div>
   </section>
 
@@ -108,7 +101,7 @@ export function landingView({ saved, soundBtn }) {
   <section class="st st-night" data-sec="6" data-steps="7">
     <div class="st-pin">
       <p class="st-kick">Hisaab-kitaab ki raat</p>
-      <div class="nt-chits">${chits.map(([c, said, tru], i) => `<div class="nc ${said === tru ? 'ok' : 'bad'}" style="--k:${i}"><div class="nc-in"><div class="nc-b">${uiIcon('scroll', 34)}</div><div class="nc-f">${produce(c, 40)}${grade(said)}<i>${said === tru ? '✓' : '✗ ' + tru}</i></div></div></div>`).join('')}</div>
+      <div class="nt-chits">${chits.map(([c, said, tru], i) => `<div class="nc ${said === tru ? 'ok' : 'bad'}" style="--k:${i}"><div class="nc-in"><div class="nc-b"><img src="img/motif/hisaab.webp" alt=""></div><div class="nc-f">${produce(c, 40)}${grade(said)}<i>${said === tru ? '✓' : '✗ ' + tru}</i></div></div></div>`).join('')}</div>
       <div class="nt-bird">${bird(150, 'sing')}<i class="nt-glow"></i></div>
       <div class="nt-arrive">${flyingBird(120)}</div>
       <p class="st-line n-l1"><span>On the last night, every chit is turned.</span></p>
@@ -122,7 +115,7 @@ export function landingView({ saved, soundBtn }) {
       <h2>Your stall is waiting</h2>
       <p>4 to 6 players · phone or laptop · about an hour</p>
       <button class="btn primary xl lp-play" data-act="goPlay">Play</button>
-      <button class="btn ghost lp-how" data-act="codex">${uiIcon('scroll', 28)}<span>How to play</span></button>
+      <button class="btn ghost lp-how" data-act="codex"><img class="lp-mi" src="img/motif/taiyaari.webp" alt=""><span>How to play</span></button>
     </div>
     <img class="e-cast" src="img/cast/lineup.webp" alt="">
     <div class="e-fly" aria-hidden="true">${flyingBird(70)}</div>
@@ -167,8 +160,20 @@ function frame() {
 }
 function onStep(el, k) {
   if (el.classList.contains('st-day')) {
+    petals(el, k);
     const t = el.querySelector('[data-tally]');
     if (t && k === 5) { let v = 0; const end = 18460; const st = performance.now(); const go = (now) => { v = Math.min(1, (now - st) / 900); t.textContent = '₹' + Math.round(end * v).toLocaleString('en-IN'); if (v < 1 && live) requestAnimationFrame(go); }; requestAnimationFrame(go); }
+  }
+}
+// A fistful of genda petals thrown over the wedge that just came into the light
+function petals(el, k) {
+  const box = el.querySelector('.sd-petals'); if (!box || el.closest('.calm')) return;
+  box.textContent = '';
+  for (let i = 0; i < 14; i++) {
+    const p = document.createElement('i');
+    const a = (k * 60 - 26 + Math.random() * 52) * Math.PI / 180, r = 18 + Math.random() * 26;
+    p.style.cssText = `--x:${(Math.sin(a) * r).toFixed(1)}%;--y:${(-Math.cos(a) * r).toFixed(1)}%;--dx:${(Math.random() * 60 - 30).toFixed(0)}px;--rot:${Math.round(Math.random() * 540 - 270)}deg;--d:${(Math.random() * .25).toFixed(2)}s;--h:${Math.random() < .35 ? 48 : 30}`;
+    box.appendChild(p);
   }
 }
 const onScroll = () => { if (!raf) raf = requestAnimationFrame(frame); };
@@ -231,6 +236,6 @@ export function hubView(H) {
       <header><h3 id="rb-h">Open rooms</h3>${count}</header>
       ${roomsBoard(H)}
     </section>
-    <button class="btn ghost block lp-how hub-how" data-act="codex">${uiIcon('scroll', 30)}<span>How to play</span></button>
+    <button class="btn ghost block lp-how hub-how" data-act="codex"><img class="lp-mi" src="img/motif/taiyaari.webp" alt=""><span>How to play</span></button>
   </div>`;
 }
