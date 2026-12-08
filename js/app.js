@@ -1,19 +1,20 @@
 // Saunchiraiya Mandi client: screens, polling, drafts and actions.
 import { AVATARS, ROLE_INFO, PHASES, COMMS, GRADES } from './data.js';
 import { esc, rs, cname, sum, clamp, grade, corners, kpiBars, roleName } from './ui.js';
-import { avatarSVG, emblem, produce, bird, skyline, lantern, ROLE_COL } from './art.js';
+import { avatarSVG, emblem, produce, bird, lantern, uiIcon, cardBack, towerImg, BOARD_PATH, ROLE_COL } from './art.js';
 import * as V from './phases.js';
 import { play, buzz, isMuted, setMuted } from './sfx.js';
-import { primer, coachStrip, guideSheet } from './guide.js';
+import { codex, coachStrip, closeIcon, backIcon, PHASE_ICON } from './guide.js';
 
 const app = document.getElementById('app');
 const toastEl = document.getElementById('toast');
-const LS = { client: 'sm_client', seat: 'sm_seat', nick: 'sm_nick', avatar: 'sm_avatar' };
+const LS = { client: 'sm_client', seat: 'sm_seat', nick: 'sm_nick', avatar: 'sm_avatar', intro: 'sm_intro' };
 const S = {
   screen: 'home', client: localStorage.getItem(LS.client) || (crypto.randomUUID ? crypto.randomUUID() : String(Math.random()).slice(2)),
   saved: JSON.parse(localStorage.getItem(LS.seat) || 'null'),
   nick: localStorage.getItem(LS.nick) || '', avatar: localStorage.getItem(LS.avatar) || AVATARS[Math.floor(Math.random() * 8)].id,
   create: { size: 4, days: 6, pace: 'standard' }, joinCode: '', pin: '', needPin: false,
+  introSeen: !!localStorage.getItem(LS.intro), introStep: 0, codex: { page: 'story' },
   data: null, v: 0, offset: 0, tab: 'mandi', drafts: {}, phaseKey: '', busy: false, polling: null, lastBanner: '', seenFeed: 0,
 };
 localStorage.setItem(LS.client, S.client);
@@ -86,7 +87,7 @@ async function act(a) {
 // ---------- UI plumbing ----------
 let toastT;
 function toast(msg, err = false) { toastEl.textContent = msg; toastEl.className = 'show' + (err ? ' err' : ''); clearTimeout(toastT); toastT = setTimeout(() => { toastEl.className = ''; }, 3200); }
-function go(screen) { S.screen = screen; render(); window.scrollTo({ top: 0 }); }
+function go(screen) { S.screen = screen; S.guide = false; render(); window.scrollTo({ top: 0 }); }
 
 function banner(g) {
   const p = PHASES.find((x) => x.id === g.phase);
@@ -116,9 +117,10 @@ function render() {
   const focus = document.activeElement;
   const fKey = focus?.dataset?.bind; const sel = focus && 'selectionStart' in focus ? [focus.selectionStart, focus.selectionEnd] : null;
   app.classList.toggle('wide', S.screen === 'room' && !!S.data?.game);
+  app.classList.toggle('full', S.screen === 'home');
   app.classList.toggle('anim', !!S.animNext || S.screen !== 'room'); S.animNext = false;
   let html = '';
-  if (S.screen === 'home') html = homeView();
+  if (S.screen === 'home') html = homeView() + (S.guide ? codex(S.codex) : '');
   else if (S.screen === 'create') html = createView();
   else if (S.screen === 'join') html = joinView();
   else if (S.screen === 'room' && S.data) html = S.data.room.state === 'lobby' ? lobbyView() : gameView();
@@ -128,44 +130,77 @@ function render() {
   tickTimer();
 }
 
-// ---------- Home ----------
-function wordmark() {
-  return `<div class="wordmark"><div class="w1">Saunch<span class="i">ı${bird(40, 'sing')}</span>raiya</div><div class="w2">MANDI</div><div class="tag">Buy wisely. Trade sharp. Keep the scales true.</div></div>`;
-}
+// ---------- Title screen ----------
+const soundBtn = (cls = 'icon-btn') => `<button class="${cls}" data-act="mute" aria-pressed="${!isMuted()}" aria-label="${isMuted() ? 'Turn sound on' : 'Turn sound off'}">${uiIcon(isMuted() ? 'sound-off' : 'sound-on', 26)}</button>`;
 function homeView() {
   const sv = S.saved;
-  return `<div class="home"><div class="keyart"><div class="stars"></div><div class="bird-fly">${bird(110, 'sing')}</div>${skyline('', false)}${wordmark()}</div>
-    <div class="home-body">
-      ${sv ? `<div class="rejoin-banner"><span>Your game <b>${esc(sv.code)}</b> is running.</span><button class="btn small primary" data-act="rejoin">Rejoin</button></div>` : ''}
-      <p class="lede">Six market days in a mandi town where the desert road from Rajasthan meets the Ganga plains of Awadh. The golden sparrow on the clock tower has stopped singing. Bring her back.</p>
-      ${S.offline ? `<button class="btn primary block" data-act="goPractice">Play against bots</button><p class="small muted" style="margin:0">This copy of the game runs in your browser only. Online rooms with friends open once the game is deployed with its room server.</p>` : `<button class="btn primary block" data-act="goCreate">Create a room</button>
-      <button class="btn block" data-act="goJoin">Join with a code</button>
-      <button class="btn block blue" data-act="goPractice">Practise against bots</button>`}
-      ${primer()}
-      <div class="home-foot"><span>4 to 6 players · about 60 minutes · nothing to install</span><button class="snd" data-act="mute" aria-pressed="${!isMuted()}">${isMuted() ? 'Sound off' : 'Sound on'}</button></div>
-    </div></div>`;
+  if (!S.introSeen) return introView();
+  return `<div class="title-screen">
+    <div class="ts-sky"><i class="ts-stars"></i><img class="ts-moon" src="img/ui/moon.webp" alt=""></div>
+    <div class="ts-sound">${soundBtn()}</div>
+    <header class="ts-head"><h1 style="margin:0"><img class="wordmark-img" src="img/wordmark.svg" alt="Saunchiraiya Mandi" width="720" height="250"></h1><p class="ts-tag">Six market days · one golden sparrow</p></header>
+    <div class="ts-stage" aria-hidden="true">
+      <div class="ts-board"><img src="img/board.webp" alt=""></div>
+      ${towerImg(210).replace('class="tower-img"', 'class="ts-tower"')}
+      <div class="ts-bird">${bird(58, 'hum')}</div>
+      <img class="ts-cast" src="img/cast/lineup.webp" alt="">
+    </div>
+    <nav class="ts-menu">
+      ${sv ? `<div class="rejoin-banner"><span>Your game <b>${esc(sv.code)}</b> is still running.</span><button class="btn small gold" data-act="rejoin">Rejoin</button></div>` : ''}
+      ${S.offline ? `<button class="btn primary xl block" data-act="goPractice">Play against bots</button><p class="offline-note">This copy runs in your browser. Rooms with friends open once the game is on its own server.</p>` : `<button class="btn primary xl block" data-act="goCreate">Open a room</button>
+      <div class="pair"><button class="btn" data-act="goJoin">Join with a code</button><button class="btn blue" data-act="goPractice">Practise with bots</button></div>`}
+      <button class="ts-link" data-act="codex">How the mandi works</button>
+    </nav>
+    <footer class="ts-foot">4 to 6 players · about an hour · nothing to install</footer>
+  </div>`;
+}
+
+// ---------- First-launch cinematic ----------
+const SCENES = [
+  { k: 'Saunchiraiya, this season', h: 'Where the desert road meets the Ganga plains', p: 'Camel carts from Rajasthan, mango crates from Awadh, and one mandi in between. Every evening its lanes light up under the Ghanta Ghar.', art: () => '<img class="full" src="img/keyart-scene.webp" alt="">' },
+  { k: 'The old story', h: 'A golden sparrow who sings only for honest scales', p: 'She has sat on the clock tower longer than anyone remembers. This season too many Grade A lots turned out to be Grade C, and she has gone quiet.', art: () => `<span class="glow"></span><div class="center" style="position:relative">${towerImg(300).replace('class="tower-img"', 'class="tower-img" style="height:min(46vh,320px);display:block"')}<div style="position:absolute;top:-26px;left:50%;transform:translateX(-46%);width:76px">${bird(76, 'silent')}</div></div>` },
+  { k: 'The people of the mandi', h: 'Four trades. You will be dealt one.', p: 'The Kisan who grows it, the Dukaandaar who sells it, the Grahak who feeds a household, and the Maalik who keeps the scales. Everyone plays at the same time.', art: () => '<span class="glow"></span><img class="center" src="img/cast/lineup.webp" alt="">' },
+  { k: 'Six market days', h: 'Sealed bids. Hidden grades. One ledger at the end.', p: 'Bluff if you dare. The Maalik can inspect any lot, and on the last night every chit is turned over. Bring her song back.', art: () => `<span class="glow"></span><div class="intro-cards">${['K', 'D', 'G', 'M'].map((r) => cardBack(r)).join('')}</div>`, last: true },
+];
+function introView() {
+  const i = S.introStep || 0;
+  clearTimeout(S.introT);
+  if (i < SCENES.length - 1) S.introT = setTimeout(() => { if (!S.introSeen && S.screen === 'home') { S.introStep = i + 1; render(); } }, 7000);
+  return `<div class="intro" data-act="introNext" role="dialog" aria-label="Introduction">
+    ${SCENES.map((sc, k) => `<section class="intro-scene ${k === i ? 'on' : ''}" aria-hidden="${k !== i}"><div class="intro-art">${k === i || k === i + 1 ? sc.art() : ''}</div>
+      <div class="intro-copy"><div class="k">${sc.k}</div><h2>${sc.h}</h2><p>${sc.p}</p>${sc.last ? '<button class="btn primary xl intro-enter" data-act="introDone">Enter the mandi</button>' : ''}</div></section>`).join('')}
+    <button class="intro-skip" data-act="introDone">Skip</button>
+    ${i < SCENES.length - 1 ? '<div class="intro-tap">Tap to continue</div>' : ''}
+    <div class="intro-prog">${SCENES.map((_, k) => `<i class="${k < i ? 'done' : k === i ? 'on' : ''}"></i>`).join('')}</div>
+  </div>`;
 }
 
 function avatarPicker(taken = []) {
   return `<div class="avatar-grid">${AVATARS.map((a) => `<button type="button" class="avatar-pick" data-act="pickAvatar" data-id="${a.id}" aria-pressed="${S.avatar === a.id}" ${taken.includes(a.id) && S.avatar !== a.id ? 'disabled' : ''}>${avatarSVG(a, 58, { k: 'pk' })}<span>${a.name}</span></button>`).join('')}</div>`;
 }
+function screenHead(title, sub) {
+  return `<div class="screen-head"><button class="icon-btn" data-act="home" aria-label="Back to the title screen">${backIcon()}</button><div><h2>${title}</h2>${sub ? `<div class="sub">${sub}</div>` : ''}</div></div>`;
+}
 function createView() {
   const c = S.create;
   const ch = (k, v, b, s) => `<button class="choice" data-act="setCreate" data-k="${k}" data-v="${v}" aria-pressed="${String(c[k]) === String(v)}"><b>${b}</b><span>${s}</span></button>`;
-  return `<div class="sheet"><div class="sheet-head"><button class="back" data-act="home" aria-label="back">←</button><h2>${S.practice ? 'Practice at the mandi' : 'Open a new room'}</h2></div>${S.practice ? '<p class="small muted" style="margin-top:-.6rem">You and bots, right here in this browser. Nothing is sent to a server.</p>' : ''}
-    <div class="field"><label for="nick">Your name at the mandi</label><input id="nick" class="input" data-bind="nick" maxlength="16" value="${esc(S.nick)}" placeholder="e.g. Anu, Raju, Gulnaz" autocomplete="nickname"></div>
+  return `<div class="screen fade-in">${screenHead(S.practice ? 'Practice at the mandi' : 'Open a new room', S.practice ? 'You and bots, right here on this device' : 'Friends join with a four-letter code')}
+    <div class="screen-art"><img src="img/keyart-scene.webp" alt=""></div>
+    <div class="card-sheet">${corners()}
+    <div class="field"><label for="nick">Your name at the mandi</label><input id="nick" class="input" data-bind="nick" maxlength="16" value="${esc(S.nick)}" placeholder="Anu, Raju, Gulnaz…" autocomplete="nickname"></div>
     <div class="field"><span class="label">Your face in the bazaar</span>${avatarPicker()}</div>
-    <div class="field"><span class="label">Players</span><div class="choices">${ch('size', 4, 4, '1 of each role')}${ch('size', 5, 5, '+1 Dukaandaar')}${ch('size', 6, 6, '+1 Kisan')}</div><div class="hint">Bots can fill any empty seat from the lobby.</div></div>
-    <div class="field"><span class="label">Season length</span><div class="choices">${ch('days', 1, 1, 'one day · 10 min')}${ch('days', 3, 3, '3 days · 30 min')}${ch('days', 6, 6, 'full · 60 min')}</div></div>
-    <div class="field"><span class="label">Pace</span><div class="choices">${ch('pace', 'brisk', 'Tez', 'brisk timers')}${ch('pace', 'standard', 'Theek', 'standard')}${ch('pace', 'relaxed', 'Aaram', 'relaxed')}</div></div>
-    <button class="btn primary block" data-act="create" ${S.busy ? 'disabled' : ''}>${S.practice ? 'Start practice' : 'Open the room'}</button></div>`;
+    <div class="field"><span class="label">Players</span><div class="choices">${ch('size', 4, 4, 'one of each trade')}${ch('size', 5, 5, 'two Dukaandaars')}${ch('size', 6, 6, 'two Kisans too')}</div><div class="hint">Bots can take any empty seat from the lobby.</div></div>
+    <div class="field"><span class="label">Season</span><div class="choices">${ch('days', 1, 'Ek din', 'about 10 min')}${ch('days', 3, 'Teen din', 'about 30 min')}${ch('days', 6, 'Poora', 'six days · 1 hr')}</div></div>
+    <div class="field"><span class="label">Pace</span><div class="choices">${ch('pace', 'brisk', 'Tez', 'short timers')}${ch('pace', 'standard', 'Theek', 'standard')}${ch('pace', 'relaxed', 'Aaram', 'room to think')}</div></div>
+    <button class="btn primary block xl" data-act="create" ${S.busy ? 'disabled' : ''}>${S.practice ? 'Start the practice' : 'Open the room'}</button></div></div>`;
 }
 function joinView() {
-  return `<div class="sheet"><div class="sheet-head"><button class="back" data-act="home" aria-label="back">←</button><h2>Join a room</h2></div>
-    <div class="field"><label for="code">Room code</label><input id="code" class="input code-input" data-bind="joinCode" maxlength="4" value="${esc(S.joinCode)}" placeholder="K7QM" autocapitalize="characters" autocomplete="off"></div>
-    <div class="field"><label for="nick">Your name at the mandi</label><input id="nick" class="input" data-bind="nick" maxlength="16" value="${esc(S.nick)}" placeholder="e.g. Anu, Raju, Gulnaz"><div class="hint">Rejoining a game on another device? Use the same name, then your PIN.</div></div>
-    ${S.needPin ? `<div class="field"><label for="pin">Rejoin PIN</label><input id="pin" class="input code-input" data-bind="pin" inputmode="numeric" maxlength="4" value="${esc(S.pin)}"><div class="hint">Shown privately on your role card. Five wrong tries lock remote rejoin.</div></div>` : `<div class="field"><span class="label">Your face in the bazaar</span>${avatarPicker()}</div>`}
-    <button class="btn primary block" data-act="join" ${S.busy ? 'disabled' : ''}>${S.needPin ? 'Rejoin my seat' : 'Join'}</button></div>`;
+  return `<div class="screen fade-in">${screenHead(S.needPin ? 'Back to your stall' : 'Join a room', S.needPin ? 'The game has started without you' : 'Ask the host for the four-letter code')}
+    <div class="card-sheet">${corners()}
+    <div class="field"><label for="code">Room code</label><input id="code" class="input code-input" data-bind="joinCode" maxlength="4" value="${esc(S.joinCode)}" placeholder="K7QM" autocapitalize="characters" autocomplete="off" spellcheck="false"></div>
+    <div class="field"><label for="nick">Your name at the mandi</label><input id="nick" class="input" data-bind="nick" maxlength="16" value="${esc(S.nick)}" placeholder="Anu, Raju, Gulnaz…"><div class="hint">Coming back on another phone? Use the same name, then your PIN.</div></div>
+    ${S.needPin ? `<div class="field"><label for="pin">Rejoin PIN</label><input id="pin" class="input code-input" data-bind="pin" inputmode="numeric" maxlength="4" value="${esc(S.pin)}"><div class="hint">It was on your role card. Five wrong tries lock remote rejoin.</div></div>` : `<div class="field"><span class="label">Your face in the bazaar</span>${avatarPicker()}</div>`}
+    <button class="btn primary block xl" data-act="join" ${S.busy ? 'disabled' : ''}>${S.needPin ? 'Rejoin my seat' : 'Take a seat'}</button></div></div>`;
 }
 
 // ---------- Lobby ----------
@@ -177,15 +212,17 @@ function lobbyView() {
   const startIn = room.startAt ? Math.max(0, Math.ceil((room.startAt - (Date.now() + S.offset)) / 1000)) : null;
   const taken = room.seats.filter((s) => s.i !== you.seat).map((s) => s.avatar);
   const wa = `https://wa.me/?text=${encodeURIComponent(`Chalo mandi! Join my Saunchiraiya Mandi room ${room.code}: ${url}`)}`;
-  return `<div class="lobby fade-in"><div class="lobby-top"><div class="row between"><span class="sign">Chai stall · Highway Darwaza</span><button class="btn small ghost" style="color:#fff1cf;border-color:#fff1cf" data-act="leave">Leave</button></div>
+  return `<div class="lobby fade-in"><div class="lobby-top"><div class="bar"><span class="kicker-l">Chai stall · Highway Darwaza</span><button class="btn small ghost" style="color:#fff1cf" data-act="leave">Leave</button></div>
+      <div class="code-label">Room code</div>
       <div class="code-tile" aria-label="Room code ${room.code}">${room.code.split('').map((c) => `<span>${c}</span>`).join('')}</div>
-      <div class="lobby-settings">${S.local ? '<span class="pill">practice · this device only</span>' : ''}<span class="pill">${room.size} players</span><span class="pill">${room.days} day${room.days > 1 ? 's' : ''}</span><span class="pill">${{ brisk: 'Tez', standard: 'Theek', relaxed: 'Aaram' }[room.pace]} pace</span></div>
-      <div class="share-row"><a class="btn small gold" href="${wa}" target="_blank" rel="noopener">Share on WhatsApp</a><button class="btn small" data-act="copy" data-v="${esc(url)}">Copy link</button></div></div>
-    <div class="stall"><h3>Who’s here</h3><p class="small muted">Roles are dealt at random once every seat is filled, and never re-dealt.</p>
-      <div class="benches">${room.seats.map((s) => `<div class="bench ${S.seenSeats?.has(s.nick) ? '' : 'new'}">${avatarSVG(AVATARS.find((a) => a.id === s.avatar), 64, { k: 'lob' + s.i })}<div class="nick">${esc(s.nick)}${s.bot ? ' 🤖' : ''}</div>${s.host ? '<span class="tag">host</span>' : s.i === you.seat ? '<span class="tag">you</span>' : ''}${s.away ? '<div class="tiny muted">away</div>' : ''}${you.host && s.i !== you.seat && !startIn ? `<button class="x" data-act="kick" data-seat="${s.i}" aria-label="remove ${esc(s.nick)}">✕</button>` : ''}</div>`).join('')}
-        ${Array.from({ length: empty }, () => `<div class="bench empty"><svg class="kulhad" viewBox="0 0 40 40"><path d="M8 12 H32 L28 34 H12Z" fill="#c1693c" stroke="#2b1a10" stroke-width="1.8"/><path d="M14 8 q2 -4 0 -6 M20 8 q2 -4 0 -6 M26 8 q2 -4 0 -6" stroke="#7d6650" fill="none"/></svg><div class="nick">Khaali</div></div>`).join('')}</div>
-      ${startIn != null ? `<div class="countdown">Roles are dealt in ${startIn}…</div>` : you.host && empty ? `<button class="btn blue block" data-act="bots">Fill ${empty} empty seat${empty > 1 ? 's' : ''} with bots</button><p class="tiny muted" style="text-align:center">Or wait for friends to join with the code.</p>` : empty ? `<p class="small" style="text-align:center">Waiting for ${empty} more. The host can call in bots.</p>` : ''}
-      <div class="field" style="margin-top:1rem"><span class="label">Change your face</span>${avatarPicker(taken)}</div></div></div>`;
+      <div class="lobby-settings">${S.local ? '<span class="pill">Practice · this device only</span>' : ''}<span class="pill">${room.size} players</span><span class="pill">${room.days} day${room.days > 1 ? 's' : ''}</span><span class="pill">${{ brisk: 'Tez', standard: 'Theek', relaxed: 'Aaram' }[room.pace]} pace</span></div>
+      ${S.local ? '' : `<div class="share-row"><a class="btn small gold" href="${wa}" target="_blank" rel="noopener">Send on WhatsApp</a><button class="btn small" data-act="copy" data-v="${esc(url)}">Copy invite link</button></div>`}</div>
+    <div class="stall"><div class="panel">${corners()}<h3>Who’s at the stall</h3><p class="small muted" style="margin-top:0">Trades are dealt at random once every seat is taken, and never re-dealt.</p>
+      <div class="benches">${room.seats.map((s) => `<div class="bench ${S.seenSeats?.has(s.nick) ? '' : 'new'}">${avatarSVG(AVATARS.find((a) => a.id === s.avatar), 64)}<div class="nick">${esc(s.nick)}</div>${s.bot ? '<span class="bot-tag">bot</span>' : s.host ? '<span class="tag">host</span>' : s.i === you.seat ? '<span class="tag">you</span>' : '<span class="tag">&nbsp;</span>'}${s.away ? '<div class="tiny muted">stepped away</div>' : ''}${you.host && s.i !== you.seat && !startIn ? `<button class="x" data-act="kick" data-seat="${s.i}" aria-label="Remove ${esc(s.nick)}">${closeIcon()}</button>` : ''}</div>`).join('')}
+        ${Array.from({ length: empty }, () => `<div class="bench empty"><div class="seat"><img src="img/ui/hourglass.webp" alt=""></div><div class="nick">Khaali</div><span class="tag">&nbsp;</span></div>`).join('')}</div>
+      ${startIn != null ? `<div class="countdown">Dealing the trades in ${startIn}…</div>` : you.host && empty ? `<button class="btn blue block" data-act="bots">Seat ${empty} bot${empty > 1 ? 's' : ''} in the empty place${empty > 1 ? 's' : ''}</button><p class="cta-note">Or wait for friends to join with the code.</p>` : empty ? `<p class="cta-note">Waiting for ${empty} more. The host can call in bots.</p>` : ''}
+    </div>
+    <div class="panel">${corners()}<h3>Change your face</h3>${avatarPicker(taken)}</div></div></div>`;
 }
 
 // ---------- Game ----------
@@ -199,51 +236,69 @@ function gameView() {
   const p = PHASES.find((x) => x.id === ph);
   const myRank = (game.audit ? game.audit.after : game.board)?.find((r) => r.seat === me.seat);
   const a = AVATARS.find((x) => x.id === room.seats[me.seat].avatar);
-  const title = p ? p.name : ph === 'reveal' ? 'Role reveal' : ph === 'audit' ? 'Hisaab-kitaab' : 'Mandi Report';
-  const sub = p ? `Din ${game.day} of ${game.days} · ${p.en} · ${roleName(me.role, a)}` : `${roleName(me.role, a)} · Room ${room.code}`;
+  const title = p ? p.name : ph === 'reveal' ? 'Your trade' : ph === 'audit' ? 'Hisaab-kitaab' : 'Mandi Samachar';
+  const sub = p ? `${p.en} · ${roleName(me.role, a)}` : ph === 'reveal' ? `Room ${room.code} · ${room.seats.length} players` : `${roleName(me.role, a)} · Room ${room.code}`;
   const top = `<header class="topbar"><div class="tb-row">
-      <div class="lanterns" aria-label="Day ${game.day} of ${game.days}">${Array.from({ length: game.days }, (_, i) => lantern(i < game.day, i + 1 === game.peakDay, 13)).join('')}</div>
+      <div class="tb-day" aria-label="Day ${game.day} of ${game.days}"><b>${game.day}</b><span>of ${game.days}</span></div>
       <div class="tb-phase"><div class="ph">${title}</div><div class="sub">${esc(sub)}</div></div>
-      ${['report'].includes(ph) || room.state !== 'game' ? '' : `<div class="timer" data-timer><svg viewBox="0 0 50 50"><circle cx="25" cy="25" r="21" fill="rgba(0,0,0,.25)" stroke="rgba(255,241,207,.2)" stroke-width="4"/><circle data-ring cx="25" cy="25" r="21" fill="none" stroke="#f2c94c" stroke-width="4" stroke-linecap="round" stroke-dasharray="132" stroke-dashoffset="0"/></svg><span class="t" data-t>–</span></div>`}
-      <div class="score-chip">${myRank ? `<b>${myRank.score.toFixed(1)}</b><span>rank ${myRank.rank}/${room.seats.length}</span>` : `<b>${emblem(me.role, 26, '#f2c94c')}</b>`}</div></div>
-      ${p ? `<div class="rail">${PHASES.map((x, i) => `<div class="${i < phaseIdx(ph) ? 'done' : i === phaseIdx(ph) ? 'now' : ''}" title="${x.name}"></div>`).join('')}</div>` : ''}</header>`;
+      ${['report'].includes(ph) || room.state !== 'game' ? '<span></span>' : `<div class="timer" data-timer><svg viewBox="0 0 50 50"><circle cx="25" cy="25" r="21" fill="rgba(0,0,0,.35)" stroke="rgba(247,211,106,.18)" stroke-width="4"/><circle data-ring cx="25" cy="25" r="21" fill="none" stroke="#f7d36a" stroke-width="4" stroke-linecap="round" stroke-dasharray="132" stroke-dashoffset="0"/></svg><span class="t" data-t>–</span></div>`}
+      <div class="score-chip">${myRank ? `<b>${myRank.score.toFixed(1)}</b><span>rank ${myRank.rank} of ${room.seats.length}</span>` : emblem(me.role, 34)}</div></div>
+      ${p ? `<div class="rail" aria-label="Phase ${phaseIdx(ph) + 1} of 6">${PHASES.map((x, i) => `<span class="rm ${i < phaseIdx(ph) ? 'done' : i === phaseIdx(ph) ? 'now' : ''}" title="${x.name}">${uiIcon(PHASE_ICON[x.id], 21)}</span>`).join('')}</div>` : ''}</header>`;
   let body = '';
   if (room.state === 'void') body = `<div class="content"><div class="panel">${corners()}<h3>The match was ended by a vote</h3><p>No result is recorded. Thank you for coming to the mandi.</p><button class="btn primary" data-act="home">Back to the gate</button></div></div>`;
   else if (S.tab === 'mandi') body = phaseBody(c);
-  else if (S.tab === 'board') body = `<div class="content">${boardTab(c)}</div>`;
-  else if (S.tab === 'khabar') body = `<div class="content">${feedTab(c)}</div>`;
-  else body = `<div class="content">${mineTab(c)}</div>`;
+  else if (S.tab === 'board') body = `<div class="content fade-in">${boardTab(c)}</div>`;
+  else if (S.tab === 'khabar') body = `<div class="content fade-in">${feedTab(c)}</div>`;
+  else body = `<div class="content fade-in">${mineTab(c)}</div>`;
   const newFeed = game.feed.length > S.seenFeed && S.tab !== 'khabar';
-  const tabs = ph === 'reveal' ? '' : `<nav class="tabs" role="tablist">${[['mandi', 'Mandi', icoMandi], ['board', 'Board', icoBoard], ['khabar', 'Khabar', icoKhabar], ['mine', 'Mera', icoMine]].map(([k, l, ic]) => `<button class="tab" role="tab" data-act="tab" data-v="${k}" aria-selected="${S.tab === k}">${ic()}${l}${k === 'khabar' && newFeed ? '<span class="dot"></span>' : ''}</button>`).join('')}</nav>`;
-  return `<div class="game">${top}${body}${tabs}</div>${S.guide && ph !== 'reveal' ? guideSheet(c) : ''}`;
+  const tabs = ph === 'reveal' ? '' : `<nav class="tabs" role="tablist">${[['mandi', 'Mandi', 'lantern'], ['board', 'Board', 'scale'], ['khabar', 'Khabar', 'megaphone'], ['mine', 'Mera', 'ledger']].map(([k, l, ic]) => `<button class="tab" role="tab" data-act="tab" data-v="${k}" aria-selected="${S.tab === k}"><img class="ti" src="img/ui/${ic}.webp" alt="" width="28" height="28">${l}${k === 'khabar' && newFeed ? '<span class="dot"></span>' : ''}</button>`).join('')}</nav>`;
+  return `<div class="game">${top}${body}${tabs}</div>${S.guide && ph !== 'reveal' ? codex(S.codex, c) : ''}`;
 }
 
 function phaseBody(c) {
   const ph = c.game.phase;
   if (ph === 'reveal') return V.revealView(c);
-  if (ph === 'audit') return V.auditView(c);
+  if (ph === 'audit') return `<div class="content">${V.auditView(c)}</div>`;
   const inner = { khabar: V.khabarView, taiyaari: V.taiyaariView, boli: V.boliView, bazaar: V.bazaarView, kaamkaaj: V.kaamkaajView, hisaab: V.hisaabView, report: V.reportView }[ph];
-  const side = ph !== 'report' && ph !== 'audit' ? `<div class="side">${sidePanel(c)}</div>` : '';
+  const side = ph !== 'report' ? `<div class="side">${sidePanel(c)}</div>` : '';
   const coach = ph !== 'report' ? coachStrip(c) : '';
-  return `<div class="content"><div class="game-grid"><div>${coach}${inner ? inner(c) : ''}</div>${window.innerWidth >= 900 ? side : ''}</div></div>`;
+  return `<div class="content"><div class="game-grid"><div>${coach}${inner ? inner(c) : ''}</div>${window.innerWidth >= 1000 ? side : ''}</div></div>`;
 }
-function sidePanel(c) { return `<div class="panel">${corners()}<h3>Leaderboard</h3>${V.leaderboard(c)}</div><div class="panel">${corners()}<h3>Roads</h3>${V.rivalsRoads(c)}</div><div class="panel">${corners()}<h3>Khabar</h3>${feedList(c, 12)}</div>`; }
+function sidePanel(c) { return `<div class="panel">${corners()}<h3>The board</h3>${roadMap(c)}</div><div class="panel">${corners()}<h3>Leaderboard</h3>${V.leaderboard(c)}</div><div class="panel">${corners()}<h3>Khabar</h3>${feedList(c, 10)}</div>`; }
+
+// The painted board, with every trader's token standing on their road.
+function roadMap(c) {
+  const { game } = c;
+  const count = {};
+  const tokens = game.roads.map((r) => {
+    const path = BOARD_PATH[r.role]; const pt = path[Math.min(r.pos, path.length - 1)];
+    const k = r.role + r.pos; const n = count[k] = (count[k] || 0) + 1;
+    const dx = (n - 1) * 3.2;
+    const av = AVATARS.find((x) => x.id === c.room.seats[r.seat]?.avatar);
+    return `<span class="token ${r.seat === c.me.seat ? 'me' : ''}" style="left:${pt[0] + dx}%;top:${pt[1]}%;--tc:${ROLE_COL[r.role]}" title="${esc(c.room.seats[r.seat]?.nick)}">${avatarSVG(av, r.seat === c.me.seat ? 36 : 30, { ring: ROLE_COL[r.role] })}</span>`;
+  }).join('');
+  const legend = ['K', 'D', 'G', 'M'].filter((r) => game.roads.some((x) => x.role === r)).map((r) => `<span><i style="background:${ROLE_COL[r]}"></i>${ROLE_INFO[r].road}<em>${game.roads.filter((x) => x.role === r).map((x) => x.pos).join(' · ')}/5</em></span>`).join('');
+  return `<div class="road-map"><img src="img/board.webp" alt="The mandi board" loading="lazy">${tokens}</div><div class="road-legend">${legend}</div>`;
+}
 
 function boardTab(c) {
   const { game } = c;
   const jl = game.jaanch.slice().reverse();
-  return `<div class="panel">${corners()}<div class="kicker">Live · public</div><h3>Leaderboard</h3>${V.leaderboard(c)}</div>
-    <div class="panel">${corners()}<h3>Saunchiraiya’s feathers</h3><div class="row">${bird(54, game.bird?.song === 'silent' ? 'silent' : 'hum')}<div><b class="price-big">${game.bird?.feathers ?? 12}/12</b> feathers glow<div class="tiny muted">Lit feathers = share of inspected goods found honest.</div></div></div></div>
-    <div class="panel">${corners()}<h3>Jaanch flags</h3>${jl.length ? jl.map((j) => `<div class="row small" style="padding:.25rem 0;border-bottom:1px dashed var(--sand3)"><b style="color:${j.caught ? 'var(--bad)' : 'var(--good)'}">${j.caught ? '✕ caught' : '✓ honest'}</b> Day ${j.day}: ${esc(c.room.seats[j.seat]?.nick || 'NPC')} · ${cname(j.comm)} ${j.where === 'lot' ? 'lot' : 'stock'}${j.units === 0 ? ' (none held)' : ''}</div>`).join('') : '<div class="empty-note">No inspections yet.</div>'}</div>
-    <div class="panel">${corners()}<h3>Roads</h3>${V.rivalsRoads(c)}</div>
-    <div class="panel">${corners()}<h3>Lots today</h3>${game.lots.map((l) => `<div class="row small" style="padding:.2rem 0">${produce(l.comm, 22)} ${l.qty} ${cname(l.comm)} ${grade(l.decl)} · ${l.npc ? 'NPC farmers' : esc(c.room.seats[l.seller].nick)}${l.sold != null ? ` · sold ${l.sold}` : ''}</div>`).join('') || '<div class="empty-note">No lots.</div>'}</div>
-    ${c.room.state === 'game' ? `<div class="panel">${corners()}<h3>End the match early</h3><p class="small muted">Needs more than half of the human players. An ended match has no result.</p><button class="btn small ${c.you.voted ? 'gold' : 'ghost'}" data-act="endVote">${c.you.voted ? 'Withdraw my vote' : 'Vote to end'} (${c.room.endVotes})</button> <button class="btn small ghost" data-act="leave">Step away</button></div>` : ''}
-    <div class="panel">${corners()}<h3>Settings</h3><div class="row between"><span>Mandi sounds and haptics</span><button class="snd" data-act="mute" aria-pressed="${!isMuted()}">${isMuted() ? 'Off' : 'On'}</button></div><button class="btn small ghost" style="margin-top:.5rem" data-act="guide">Open the guide</button></div>`;
+  const mood = game.bird?.song === 'silent' ? 'silent' : 'hum';
+  const f = game.bird?.feathers ?? 12;
+  return `<div class="panel">${corners()}<div class="kicker">Live · everyone can see this</div><h3>Roads across the mandi</h3>${roadMap(c)}</div>
+    <div class="panel">${corners()}<h3>Leaderboard</h3>${V.leaderboard(c)}</div>
+    <div class="panel dark">${corners()}<h3>Saunchiraiya’s feathers</h3><div class="row" style="flex-wrap:nowrap;gap:.8rem">${bird(64, mood)}<div><b class="price-big">${f} of 12</b> feathers glow<div class="feathers" style="justify-content:flex-start;max-width:none;margin:.3rem 0">${Array.from({ length: 12 }, (_, i) => `<i class="${i < f ? '' : 'off'}"></i>`).join('')}</div><div class="tiny muted">Each feather is a share of inspected goods found honest.</div></div></div></div>
+    <div class="panel">${corners()}<h3>Jaanch record</h3>${jl.length ? jl.map((j) => `<div class="row small" style="padding:.35rem 0;border-bottom:1px dashed rgba(138,90,20,.35);flex-wrap:nowrap"><span class="stamp inline ${j.caught ? 'caught' : 'ok'}" style="font-size:.7rem">${j.caught ? 'Caught' : 'Honest'}</span><span>Din ${j.day} · ${esc(c.room.seats[j.seat]?.nick || 'NPC farmers')} · ${cname(j.comm)} ${j.where === 'lot' ? 'lot' : 'shelf'}${j.units === 0 ? ' (none held)' : ''}</span></div>`).join('') : '<div class="empty-note">No inspections yet.</div>'}</div>
+    <div class="panel">${corners()}<h3>Lots today</h3>${game.lots.map((l) => `<div class="row small" style="padding:.25rem 0;flex-wrap:nowrap">${produce(l.comm, 26)} <span>${l.qty} ${cname(l.comm)} ${grade(l.decl)} · ${l.npc ? 'NPC farmers' : esc(c.room.seats[l.seller].nick)}${l.sold != null ? ` · sold ${l.sold}` : ''}</span></div>`).join('') || '<div class="empty-note">No lots.</div>'}</div>
+    <div class="panel">${corners()}<h3>Settings</h3><div class="row between" style="flex-wrap:nowrap"><span>Mandi sounds and haptics</span><button class="snd" data-act="mute" aria-pressed="${!isMuted()}">${uiIcon(isMuted() ? 'sound-off' : 'sound-on', 24)}${isMuted() ? 'Off' : 'On'}</button></div>
+      <div class="row" style="margin-top:.7rem"><button class="btn small ghost" data-act="guide">Open the guide</button>${c.room.state === 'game' ? `<button class="btn small ghost" data-act="leave">Step away</button>` : ''}</div></div>
+    ${c.room.state === 'game' ? `<div class="panel">${corners()}<h3>End the match early</h3><p class="small muted">Needs more than half of the human players. An ended match records no result.</p><button class="btn small ${c.you.voted ? 'gold' : 'ghost'}" data-act="endVote">${c.you.voted ? 'Withdraw my vote' : 'Vote to end'} · ${c.room.endVotes}</button></div>` : ''}`;
 }
 function feedList(c, n = 80) {
   return `<ul class="feed">${c.game.feed.slice(-n).reverse().map((f) => `<li><span class="d">D${f.day}</span><span class="${f.kind}">${esc(f.text)}</span></li>`).join('')}</ul>`;
 }
-function feedTab(c) { S.seenFeed = c.game.feed.length; return `<div class="panel">${corners()}<div class="kicker">Mandi loudspeaker and WhatsApp Khabar</div><h3>Khabar</h3>${feedList(c)}</div>`; }
+function feedTab(c) { S.seenFeed = c.game.feed.length; return `<div class="panel">${corners()}<div class="kicker">The loudspeaker and the WhatsApp group</div><h3>${uiIcon('megaphone', 30)} Khabar</h3>${feedList(c)}</div>`; }
 
 function mineTab(c) {
   const { me, game } = c;
@@ -260,12 +315,6 @@ function mineTab(c) {
     <div class="panel">${corners()}<h3>Holdings</h3>${inv}</div>
     <div class="panel ledger"><h3>Bahi: your outcomes</h3>${me.reports.slice().reverse().slice(0, 30).map((r) => `<div class="report-line ${r.tone}"><b>D${r.day}</b> ${esc(r.text)}</div>`).join('') || '<div class="report-line n">Nothing yet.</div>'}</div>`;
 }
-
-const svgI = (d) => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">${d}</svg>`;
-const icoMandi = () => svgI('<path d="M3 10 L12 4 L21 10"/><path d="M3 10 q2.25 3 4.5 0 q2.25 3 4.5 0 q2.25 3 4.5 0 q2.25 3 4.5 0"/><path d="M5 13 V20 H19 V13"/><path d="M10 20 V15 H14 V20"/>');
-const icoBoard = () => svgI('<path d="M4 18 C8 18 8 6 12 6 S16 18 20 18"/><circle cx="4" cy="18" r="1.6"/><circle cx="12" cy="6" r="1.6"/><circle cx="20" cy="18" r="1.6"/>');
-const icoKhabar = () => svgI('<path d="M4 9 H8 L15 5 V19 L8 15 H4 Z"/><path d="M18 9 q2 3 0 6"/>');
-const icoMine = () => svgI('<path d="M6 4 H18 V20 H6 Z"/><path d="M9 8 H15 M9 12 H15 M9 16 H13"/>');
 
 // ---------- Timer ----------
 function tickTimer() {
@@ -352,8 +401,12 @@ app.addEventListener('click', async (e) => {
       case 'kick': onState(await api('kick', { ...seatBody(), seat: +t.dataset.seat })); break;
       case 'tab': S.tab = t.dataset.v; render(); window.scrollTo({ top: 0 }); break;
       case 'mute': setMuted(!isMuted()); if (!isMuted()) play('bell'); render(); break;
-      case 'guide': S.guide = true; render(); break;
+      case 'guide': S.guide = true; S.codex = { page: 'trade' }; render(); break;
+      case 'codex': S.guide = true; S.codex = { page: 'story' }; render(); break;
+      case 'codexPage': S.codex = { page: t.dataset.v }; render(); app.querySelector('[data-codex-page]')?.scrollTo({ top: 0 }); play('tap'); break;
       case 'closeGuide': S.guide = false; render(); break;
+      case 'introNext': if (S.introStep < 3) { S.introStep++; render(); } break;
+      case 'introDone': clearTimeout(S.introT); S.introSeen = true; localStorage.setItem(LS.intro, '1'); play('bell'); render(); break;
       case 'ready': await act({ type: 'ready', value: t.dataset.v === '1' }); break;
       case 'endVote': onState(await api('endVote', seatBody())); break;
       // Kisan
@@ -436,10 +489,6 @@ function confirmRelabel() {
   if (m) { S.joinCode = m[1].toUpperCase(); go('join'); return; }
   go('home');
 })();
-app.addEventListener('scroll', (e) => {
-  const tr = e.target; if (!tr.dataset || !('primer' in tr.dataset)) return;
-  const i = Math.round(tr.scrollLeft / (tr.firstElementChild?.offsetWidth || 1));
-  app.querySelectorAll('[data-pdot]').forEach((d) => d.classList.toggle('on', +d.dataset.pdot === i));
-}, true);
+document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && S.guide) { S.guide = false; render(); } });
 document.addEventListener('visibilitychange', () => { if (!document.hidden && S.saved && S.polling) { clearTimeout(S.polling); startPoll(); } });
 window.addEventListener('resize', () => { if (S.screen === 'room') render(); });

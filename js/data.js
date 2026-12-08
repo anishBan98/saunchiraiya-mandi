@@ -106,13 +106,13 @@ export const ROADS = {
     branches: {
       L: { name: 'Planner', spaces: [
         { id: 'fridge', name: 'Fridge', cost: 1000, fx: 'Your purchases stay Fresh one day longer' },
-        { id: 'weekly', name: 'Weekly list', cost: 1000, fx: 'Lines may be marked for tomorrow too (prototype: coming soon)' },
-        { id: 'family', name: 'Family network', cost: 1000, fx: 'One essential a day met by a same-category commodity' },
+        { id: 'weekly', name: 'Weekly list', cost: 1000, fx: 'Buy up to 10 more units every day' },
+        { id: 'family', name: 'Family network', cost: 1000, fx: 'Relatives in the village send ₹1,500 to your purse' },
       ] },
       R: { name: 'Bargain hunter', spaces: [
         { id: 'watcher', name: 'Price watcher', cost: 800, fx: "See yesterday's lowest filled ask per commodity" },
-        { id: 'round2', name: 'Second round', cost: 1000, fx: 'Re-post unfilled lines later (prototype: coming soon)' },
-        { id: 'tester', name: 'Trusted tester', cost: 1200, fx: 'Learn the true grade of one ask a day (prototype: coming soon)' },
+        { id: 'round2', name: 'Mol-bhaav', cost: 1000, fx: 'You haggle: every wanted-list fill costs you 5% less' },
+        { id: 'tester', name: 'Trusted tester', cost: 1200, fx: 'You never buy from a seller caught misgrading this season' },
       ] },
     },
     final: { id: 'festival', name: 'Festival savings', cost: 800, fx: 'Optionals bought on Mela day count double' },
@@ -128,7 +128,7 @@ export const ROADS = {
       R: { name: 'Public works', spaces: [
         { id: 'roads', name: 'Roads', cost: 4000, fx: "All players' transport −₹1 per unit" },
         { id: 'sheds', name: 'Market sheds', cost: 3000, fx: 'Walk-in demand +10%' },
-        { id: 'pcold', name: 'Public cold store', cost: 5000, fx: 'Rentable cold slots (prototype: coming soon)' },
+        { id: 'pcold', name: 'Public cold store', cost: 5000, fx: 'Cold-room rent earns the fund ₹250 every night' },
       ] },
     },
     final: { id: 'lab', name: 'Testing lab', cost: 3000, fx: 'Each jaanch reveals every lot of that commodity' },
@@ -139,10 +139,10 @@ export const BENCH = {
   K: { roc: { 4: 0.15, 5: 0.35, 6: 0.15 }, sell: 0.90, quality: 1.00, w: [40, 35, 25] },
   D: { roc: { 4: 0.08, 5: 0.05, 6: 0.05 }, inv: 0.90, cust: 0.60, w: [40, 35, 25] }, // [TUNE] from bot sims, see TUNING.md
   G: { basket: 0.60, vfm: 0.85, savings: 0.25, w: [40, 35, 25] },
-  M: { rof: 0.10, thru: 0.80, trust: 0.95, w: [35, 35, 30] }, // [TUNE]
+  M: { rof: 0.06, thru: 0.75, trust: 0.95, w: [35, 35, 30] }, // [TUNE]
 };
 
-export const UPKEEP = 250; // [TUNE] was 500 in v2.0
+export const UPKEEP = 100; // [TUNE] Maalik's nightly upkeep; was 500 in v2.0
 
 export const PHASES = [
   { id: 'khabar', name: 'Khabar', en: 'News', secs: 60 },

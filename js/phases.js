@@ -1,7 +1,7 @@
 // The six phases of a market day, plus the reveal, the audit night and the Mandi Report.
 import { COMMS, ROADS, ROLE_INFO, GRADES, FEES, AVATARS, BENCH } from './data.js';
 import { esc, rs, pct, cname, gi, clamp, sum, ref, band, grade, corners, stepper, priceSlider, seg, dis, kpiBars, roleName, sparkline } from './ui.js';
-import { avatarSVG, emblem, produce, bird, clockTower, lantern, seal, curtainSVG, ROLE_COL } from './art.js';
+import { avatarSVG, emblem, produce, bird, lantern, seal, cardBack, stone, uiIcon, towerImg, SPACE_STONE, ROLE_COL } from './art.js';
 
 const av = (id) => AVATARS.find((a) => a.id === id);
 const nick = (ctx, seat) => seat === 'npc' ? 'NPC farmers' : esc(ctx.room.seats[seat]?.nick || '—');
@@ -29,17 +29,21 @@ export function revealView(ctx) {
   const a = av(room.seats[me.seat].avatar);
   const r = me.role, info = ROLE_INFO[r];
   const w = BENCH[r].w;
-  return `<div class="stage ${ctx.drafts.curtainOpen ? 'open' : ''}" data-stage>
-    <div class="valance"></div>
-    <div class="curtain left">${curtainSVG('l')}</div><div class="curtain right">${curtainSVG('r')}</div>
-    <div class="role-card">
-      <div class="band" style="background:${info.colour}">Nathu’s kathputli stage presents</div>
-      <div class="row" style="justify-content:center;gap:.8rem">${avatarSVG(a, 76, { ring: info.colour })}${emblem(r, 54)}</div>
-      <h2 style="color:${info.colour}">${roleName(r, a)}</h2>
-      <div class="en">${info.en} · ${info.road} · starts with ${rs(info.start)}</div>
-      <p class="brief">${BRIEF[r]}</p>
-      <div class="small" style="text-align:left">Scored on: ${KPI_NAMES[r].map((k, i) => `<b>${k}</b> ${w[i]}%`).join(' · ')}</div>
-      <div style="margin:.8rem 0"><span class="pin-chit">Rejoin PIN <b>${you.pin}</b><span class="tiny">keep it to yourself</span></span></div>
+  return `<div class="deal ${ctx.drafts.curtainOpen ? 'open' : ''}" data-stage>
+    <div class="deal-k">Nathu deals the trades</div>
+    <div class="flip" style="--rc:${info.colour}">
+      <div class="flip-face flip-back">${cardBack(r)}</div>
+      <div class="flip-face flip-front">
+        <div class="band">Saunchiraiya Mandi · ${info.en}</div>
+        <div class="portrait">${avatarSVG(a, 112, { ring: info.colour })}${emblem(r, 46)}</div>
+        <div class="nameplate"><h2>${roleName(r, a)}</h2></div>
+        <div class="en">${info.road} · you start with ${rs(info.start)}</div>
+        <p class="brief">${BRIEF[r]}</p>
+        <div class="kpi-chips">${KPI_NAMES[r].map((k, i) => `<span>${k} <b>${w[i]}%</b></span>`).join('')}</div>
+      </div>
+    </div>
+    <div class="reveal-info">
+      <div class="pin-chit"><span>Your rejoin PIN.<br>Keep it to yourself.</span><b>${you.pin}</b></div>
       ${readyBar(ctx, 'Pehli Ghanti!')}
     </div></div>`;
 }
@@ -48,23 +52,24 @@ export function revealView(ctx) {
 export function khabarView(ctx) {
   const { game } = ctx;
   const ev = game.event || {};
-  const chapter = game.day === 1 ? 'Pehli Ghanti · The First Bell' : game.day === game.days ? 'Aakhri Boli · The Last Auction' : game.day === game.peakDay ? `${game.season.occasion} · Mela day` : game.day === game.peakDay - 1 ? 'Mela ki shaam · Mela eve' : `Din ${game.day}`;
+  const chapter = game.day === 1 ? ['Pehli Ghanti', 'The first bell'] : game.day === game.days ? ['Aakhri Boli', 'The last auction'] : game.day === game.peakDay ? [game.season.occasion, 'Mela day'] : game.day === game.peakDay - 1 ? ['Mela ki shaam', 'The eve of the mela'] : [`Din ${game.day}`, `Day ${game.day} of ${game.days}`];
   const mood = game.bird?.song || 'hum';
-  const caption = { sing: 'She sings: every jaanch yesterday found honest goods.', silent: 'She sits silent, feathers dulled: yesterday’s jaanch caught a misgraded lot.', hum: 'She hums softly. Nobody was inspected yesterday.' }[mood];
+  const f = game.bird?.feathers ?? 12;
+  const caption = { sing: 'She sings. Every jaanch yesterday found honest goods.', silent: 'She sits silent, feathers dulled. Yesterday’s jaanch caught a misgraded lot.', hum: 'She hums to herself. Nobody was inspected yesterday.' }[mood];
   const active = Object.keys(COMMS).filter((c) => (game.fcToday?.[c] || 0) + (game.arrivals?.[c] || 0) > 0);
   const rows = active.map((c) => {
     const ma = game.ma[c]; const d = Math.round((ma - 1) * 100);
-    return `<tr><td><span class="c">${produce(c, 24)}${cname(c)}</span></td><td class="p num">${rs(ref(game, c))}</td><td class="num ${d > 0 ? 'up' : d < 0 ? 'dn' : ''}">${d > 0 ? '▲' : d < 0 ? '▼' : '•'}${Math.abs(d)}%</td><td class="num">${game.fcToday[c]}</td><td class="num">${game.arrivals[c]}</td><td class="num">${game.fcTomorrow?.[c] ?? '—'}</td></tr>`;
+    return `<tr><td><span class="c">${produce(c, 26)}${cname(c)}</span></td><td class="p num">${rs(ref(game, c))}</td><td class="num ${d > 0 ? 'up' : d < 0 ? 'dn' : ''}">${d > 0 ? '▲' : d < 0 ? '▼' : '·'}${Math.abs(d)}%</td><td class="num">${game.fcToday[c]}</td><td class="num">${game.arrivals[c]}</td><td class="num">${game.fcTomorrow?.[c] ?? '–'}</td></tr>`;
   }).join('');
   return `<div class="fade-in">
     <div class="khabar-hero">
-      <div>${clockTower(game.bird?.feathers ?? 12, mood, 120)}</div>
-      <div class="scroll"><div class="who">${esc(ev.reader || 'Dhapu Bua')} on the loudspeaker</div><div class="chapter">${chapter.split(" · ").map((x, i) => i ? `<span class="tiny" style="display:block;font-family:var(--body);opacity:.75">${x}</span>` : x).join("")}</div><h2>${esc(ev.title || '')}</h2><div>${esc(ev.line || '')}</div></div>
+      <div class="tower-wrap">${towerImg(170)}${bird(54, mood)}<div class="feathers" aria-label="${f} of 12 feathers glow">${Array.from({ length: 12 }, (_, i) => `<i class="${i < f ? '' : 'off'}"></i>`).join('')}</div></div>
+      <div class="scroll"><div class="who">${esc(ev.reader || 'Dhapu Bua')} on the loudspeaker</div><div class="chapter">${esc(chapter[0])}<span class="en">${esc(chapter[1])}</span></div><h2>${esc(ev.title || '')}</h2><div class="line">${esc(ev.line || '')}</div></div>
     </div>
-    <p class="bird-caption">${caption} <b>${game.bird?.feathers ?? 12}</b> of 12 feathers glow.</p>
-    <div class="panel dark">${corners()}<h3>Aaj ka bhaav</h3><div class="tiny" style="color:#e9d8b4;margin-bottom:.3rem">Today’s reference price for Grade B. Every price must sit between 60% and 125% of it.</div>
+    <p class="bird-caption">${caption} <b>${f} of 12</b> feathers glow.</p>
+    <div class="panel dark">${corners()}<h3>Aaj ka bhaav</h3><div class="tiny muted" style="margin-bottom:.4rem">Today’s reference price for Grade B. Every price must sit between 60% and 125% of it.</div>
       <table class="bhaav"><thead><tr><th>Goods</th><th>Bhaav</th><th>Move</th><th>Wanted</th><th>Arriving</th><th>Kal</th></tr></thead><tbody>${rows}</tbody></table>
-      <div class="tiny" style="color:#e9d8b4;margin-top:.4rem">Fee today: <b>${{ L: 'Low 4%', S: 'Standard 6%', H: 'High 8%' }[game.fee]}</b>. ${game.day === game.peakDay ? 'Mela day: walk-in crowds are 1.5×.' : `Mela day is Day ${game.peakDay}.`}</div>
+      <div class="tiny muted" style="margin-top:.5rem">Fee today: <b style="color:#fff1cf">${{ L: 'Low 4%', S: 'Standard 6%', H: 'High 8%' }[game.fee]}</b>. ${game.day === game.peakDay ? 'Mela day: walk-in crowds are 1.5×.' : `Mela day is Day ${game.peakDay}.`}</div>
     </div>
     ${myMorning(ctx)}
     ${readyBar(ctx, 'Samjha, chalo')}
@@ -78,7 +83,8 @@ function myMorning(ctx) {
   if (me.role === 'D') { const u = sum(me.stock, (b) => b.qty); t = `Your shelves hold ${u} units. ${game.lots.length} lots wait at Boli Chowk.`; }
   if (me.role === 'G') { const due = me.basket.lines.filter((l) => l.due === game.day && l.needRaw > 0); t = due.length ? `Due today: ${due.map((l) => `${l.needRaw} ${cname(l.comm)} (${l.min}+)`).join(', ')}.` : 'Nothing is due today. A good day to pick up optionals cheap.'; }
   if (me.role === 'M') t = `You have ${me.jaanchLeft} jaanch today, ${me.godown.stock.reduce((s, b) => s + b.qty, 0)} units in the godown, and ${rs(me.cash)} in the fund.`;
-  return `<div class="warn">${t}</div>`;
+  const a = seatAv(ctx, me.seat);
+  return `<div class="morning">${avatarSVG(a, 44, { ring: ROLE_COL[me.role] })}<div><div class="k">Your morning</div><p>${t}</p></div></div>`;
 }
 
 // ---------- Taiyaari ----------
@@ -220,7 +226,7 @@ function lotsPublic(ctx, lots) {
 export function boliView(ctx) {
   const { game, me, drafts } = ctx;
   if (me.role !== 'D') {
-    return `<div class="fade-in"><div class="panel watch">${corners()}<div class="bell">${bellSVG()}</div><div class="display">The Boli is on</div><p class="small">Bid slips are being sealed with red lac. Nobody sees a bid but its owner.</p></div>
+    return `<div class="fade-in"><div class="panel watch">${corners()}<div class="bell">${uiIcon('bell', 64)}</div><div class="display">The Boli is on</div><p class="small">Bid slips are being sealed with red lac. Nobody sees a bid but its owner.</p></div>
       <div class="panel">${corners()}<h3>On the platform</h3>${lotsPublic(ctx, game.lots)}</div>${readyBar(ctx)}</div>`;
   }
   if (!drafts.bids) { drafts.bids = {}; for (const b of me.bids) drafts.bids[b.lotId] = { qty: b.qty, price: b.price }; }
@@ -245,7 +251,6 @@ export function boliView(ctx) {
     ${sealed ? `<p class="tiny muted" style="text-align:center">Sealed: ${me.bids.length} slip${me.bids.length > 1 ? 's' : ''}, ${rs(sum(me.bids, (b) => b.qty * b.price))}.</p>` : ''}
     ${readyBar(ctx)}</div>`;
 }
-function bellSVG() { return `<svg viewBox="0 0 60 60" width="64" height="64"><path d="M30 6 v6" stroke="#2b1a10" stroke-width="3"/><path d="M14 44 C14 24 20 14 30 14 C40 14 46 24 46 44 Z" fill="#d9a52b" stroke="#2b1a10" stroke-width="2.5"/><path d="M10 44 H50" stroke="#2b1a10" stroke-width="3"/><circle cx="30" cy="50" r="4" fill="#9b2226" stroke="#2b1a10" stroke-width="2"/></svg>`; }
 
 // ---------- Bazaar ----------
 export function bazaarView(ctx) {
@@ -274,7 +279,7 @@ function dukaanBazaar(ctx) {
   const { game, me } = ctx;
   const stockRows = me.stock.map((b) => {
     const left = b.shelf - (game.day - b.arr);
-    return `<tr><td>${produce(b.comm, 20)} ${cname(b.comm)}</td><td class="num">${b.qty}</td><td>${grade(b.decl)}${b.upBy != null ? ' <span class="tiny ageing">relabelled</span>' : ''}${b.caught ? ' <span class="tiny" style="color:var(--bad)">jaanch</span>' : ''}</td><td class="${left <= 0 ? 'ageing' : ''}">${left > 0 ? left + 'd' : b.aged ? 'ageing' : 'last day'}</td><td>${b.decl !== 'A' && !b.caught ? `<button class="btn small ghost" data-act="relabel" data-id="${b.id}" title="Declare one grade higher">↑ ${GRADES[gi(b.decl) + 1]}</button>` : ''}</td></tr>`;
+    return `<tr><td>${produce(b.comm, 20)} ${cname(b.comm)}</td><td class="num">${b.qty}</td><td>${grade(b.decl)}${b.upBy != null ? ' <span class="tiny ageing">relabelled</span>' : ''}${b.caught ? ' <span class="tiny" style="color:var(--bad)">jaanch</span>' : ''}</td><td class="${left <= 0 ? 'ageing' : ''}">${left > 0 ? left + 'd' : b.aged ? 'ageing' : 'last day'}</td><td>${b.decl !== 'A' && !b.caught ? `<button class="btn small ghost" data-act="relabel" data-id="${b.id}" title="Declare one grade higher">Call it ${GRADES[gi(b.decl) + 1]}</button>` : ''}</td></tr>`;
   }).join('');
   return `<div class="fade-in">${wantedBoard(ctx, (l) => sum(me.stock.filter((b) => b.comm === l.comm && gi(b.decl) >= gi(l.min)), (b) => b.qty), 'you hold')}
     <div class="panel">${corners()}<div class="kicker">Rangeen Bazaar</div><h3>${emblem('D', 26)} Your shelves</h3>
@@ -344,42 +349,27 @@ function grahakBazaar(ctx) {
 }
 
 // ---------- Kaam-kaaj ----------
-export function roadSVG(role, roadState, sel, interactive = true) {
+// The trade's road as carved stones: an entry, a fork into two lanes of three, and the final space.
+export function roadTiles(role, road, sel, interactive = true) {
   const R = ROADS[role];
-  const col = ROLE_COL[role];
-  const owned = new Set(roadState.owned);
-  const pos = roadState.pos, br = roadState.branch;
-  const tiles = [
-    { id: R.entry.id, x: 40, y: 110, shape: 'round', sp: R.entry, idx: 0 },
-    ...R.branches.L.spaces.map((s, i) => ({ id: s.id, x: 110 + i * 62, y: 52, shape: 'arch', sp: s, idx: i + 1, b: 'L' })),
-    ...R.branches.R.spaces.map((s, i) => ({ id: s.id, x: 110 + i * 62, y: 168, shape: 'arch', sp: s, idx: i + 1, b: 'R' })),
-    { id: R.final.id, x: 300, y: 110, shape: 'star', sp: R.final, idx: 4 },
-  ];
-  const isNext = (t) => (t.idx === pos) && (t.idx === 0 || t.idx === 4 || !br || br === t.b) && !(t.idx >= 1 && t.idx <= 3 && br && br !== t.b);
-  const shape = (t) => {
-    const on = owned.has(t.id), next = isNext(t) && pos < 5, dead = t.b && br && br !== t.b;
-    const fill = on ? col : next ? '#fff1c9' : dead ? '#cbb89a' : '#fbf3e1';
-    const stroke = '#2b1a10';
-    let s;
-    if (t.shape === 'round') s = `<circle r="20" fill="${fill}" stroke="${stroke}" stroke-width="2.5"/>`;
-    else if (t.shape === 'star') s = `<path d="${starPath(24, 13, 8)}" fill="${fill}" stroke="${stroke}" stroke-width="2.5"/>`;
-    else s = `<path d="M-18 18 V-4 C-18 -16 -8 -22 0 -24 C8 -22 18 -16 18 -4 V18 Z" fill="${fill}" stroke="${stroke}" stroke-width="2.5"/>`;
-    const label = t.sp.name.split(' ').slice(0, 2).join(' ');
-    return `<g transform="translate(${t.x} ${t.y})" class="${interactive ? 'tile-btn' : ''} ${next ? 'tile-next' : ''}" ${interactive ? `data-act="tile" data-id="${t.id}" data-b="${t.b || ''}"` : ''} opacity="${dead ? .5 : 1}">
-      ${s}${on ? `<path d="M-7 0 l5 5 l9 -10" stroke="#fff" stroke-width="3" fill="none"/>` : `<text y="5" text-anchor="middle" font-size="11" font-family="Mukta" font-weight="800" fill="#2b1a10">₹${(t.sp.cost / 1000).toFixed(t.sp.cost % 1000 ? 1 : 0)}k</text>`}
-      <text y="${t.shape === 'arch' ? 31 : 35}" text-anchor="middle" font-size="9" font-weight="600" font-family="Mukta" fill="#2b1a10">${label.split(' ').map((w, i) => `<tspan x="0" dy="${i ? 10 : 0}">${esc(w)}</tspan>`).join('')}</text>
-      ${sel === t.id ? `<circle r="28" fill="none" stroke="#d9a52b" stroke-width="3" stroke-dasharray="4 3"/>` : ''}</g>`;
+  const owned = new Set(road.owned);
+  const pos = road.pos, br = road.branch;
+  const tile = (sp, idx, b, cls = '') => {
+    const on = owned.has(sp.id);
+    const dead = b && br && br !== b;
+    const next = !on && !dead && idx === pos && pos < 5 && (!b || !br || br === b);
+    const k = [on ? 'owned' : '', next ? 'next' : '', dead ? 'dead' : '', sel === sp.id ? 'sel' : '', cls].filter(Boolean).join(' ');
+    const attrs = interactive ? `data-act="tile" data-id="${sp.id}" data-b="${b || ''}"` : 'tabindex="-1"';
+    return `<button type="button" class="tile ${k}" ${attrs} aria-pressed="${sel === sp.id}">${stone(SPACE_STONE[sp.id] || 'seed', cls === 'final' ? 52 : 44)}<span><span class="tl">${esc(sp.name)}</span><br><span class="tc">${on ? 'Built' : rs(sp.cost)}</span></span></button>`;
   };
-  const path = `M40 110 C70 110 80 52 110 52 L234 52 C266 52 270 110 300 110 M40 110 C70 110 80 168 110 168 L234 168 C266 168 270 110 300 110 M300 110 L352 110`;
-  return `<svg class="road-svg" viewBox="0 0 380 232" role="img" aria-label="${ROLE_INFO[role].road}">
-    <path d="${path}" fill="none" stroke="#c99a5a" stroke-width="16" stroke-linecap="round" opacity=".55"/>
-    <path d="${path}" fill="none" stroke="${col}" stroke-width="3" stroke-dasharray="2 7" stroke-linecap="round"/>
-    <text x="172" y="22" text-anchor="middle" font-family="Yatra One" font-size="13" fill="${col}">${R.branches.L.name}</text>
-    <text x="172" y="228" text-anchor="middle" font-family="Yatra One" font-size="13" fill="${col}">${R.branches.R.name}</text>
-    <g transform="translate(352 110)"><path d="M-10 18 V-14 H10 V18Z M-13 -14 H13 L8 -22 H-8Z" fill="#e3b77a" stroke="#2b1a10" stroke-width="2"/><circle cy="-2" r="5" fill="#fbf3e1" stroke="#2b1a10" stroke-width="1.5"/></g>
-    ${tiles.map(shape).join('')}</svg>`;
+  const L = R.branches.L, Rr = R.branches.R;
+  return `<div class="fork" role="group" aria-label="${ROLE_INFO[role].road}">
+    <div class="fork-row one">${tile(R.entry, 0)}</div>
+    <div class="fork-row"><div class="fork-label">${L.name}<small>${br === 'L' ? 'your lane' : br === 'R' ? 'not taken' : 'one lane'}</small></div><div class="fork-label">${Rr.name}<small>${br === 'R' ? 'your lane' : br === 'L' ? 'not taken' : 'or the other'}</small></div></div>
+    ${[0, 1, 2].map((i) => `<div class="fork-row">${tile(L.spaces[i], i + 1, 'L')}${tile(Rr.spaces[i], i + 1, 'R')}</div>`).join('')}
+    <div class="fork-row one">${tile(R.final, 4, null, 'final')}</div>
+  </div>`;
 }
-function starPath(R, r, n) { let d = ''; for (let i = 0; i < n * 2; i++) { const a = (i * Math.PI) / n - Math.PI / 2; const rad = i % 2 ? r : R; d += (i ? 'L' : 'M') + (Math.cos(a) * rad).toFixed(1) + ' ' + (Math.sin(a) * rad).toFixed(1); } return d + 'Z'; }
 
 export function kaamkaajView(ctx) {
   const { game, me, drafts } = ctx;
@@ -393,11 +383,11 @@ export function kaamkaajView(ctx) {
   const buyable = sp && !me.upgradedToday && game.day < game.days && !me.road.owned.includes(sp.id) && (
     (me.next && !me.next.needBranch && me.next.id === sp.id) || ((nextL?.id === sp.id || nextR?.id === sp.id)));
   const daysLeft = game.days - game.day;
-  return `<div class="fade-in"><div class="panel">${corners()}<div class="kicker">${ROLE_INFO[me.role].road}</div><h3>${emblem(me.role, 26)} Your road</h3>
-    ${game.day >= game.days ? '<div class="warn">No upgrades on the last day: nothing bought now could pay back.</div>' : me.upgradedToday ? '<div class="warn">You built today. One upgrade per day.</div>' : '<p class="small muted">One upgrade a day, always the next space. The fork commits you for the rest of the season, and everyone can see which way you went.</p>'}
-    ${roadSVG(me.role, me.road, sel)}
-    ${sp ? `<div class="road-detail"><div class="row between"><b class="display" style="font-size:1.2rem">${sp.name}</b><span class="price-big">${rs(sp.cost)}</span></div><p class="small" style="margin:.2rem 0">${sp.fx}</p>
-      ${me.road.owned.includes(sp.id) ? '<div class="tiny muted">Built.</div>' : buyable ? dis({ h: [sp.fx], m: [`${rs(sp.cost)} counts against your score and has no end-game value.`, daysLeft <= 2 ? `Only ${daysLeft} market day${daysLeft > 1 ? 's' : ''} left for it to pay back.` : ''].filter(Boolean), u: [branchOf ? `Rivals will see you chose ${R.branches[branchOf].name}.` : 'How the rest of the season plays out.'] }) + `<button class="btn primary block" data-act="buy" data-b="${branchOf || ''}" ${me.cash < sp.cost ? 'disabled' : ''}>Build ${sp.name}</button>` : (me.upgradedToday ? '<div class="tiny muted">Come back tomorrow: one upgrade a day.</div>' : game.day >= game.days ? '<div class="tiny muted">No upgrades on the last day.</div>' : '<div class="tiny muted">Not the next space on your road.</div>')}</div>` : ''}
+  return `<div class="fade-in"><div class="panel">${corners()}<div class="kicker">${ROLE_INFO[me.role].road}</div><h3>${emblem(me.role, 28)} Your road</h3>
+    ${game.day >= game.days ? '<div class="warn">No building on the last day: nothing bought now could pay back.</div>' : me.upgradedToday ? '<div class="warn">You built today. One space a day.</div>' : '<p class="small muted">One space a day, always the next one. The fork commits you for the season, and the whole mandi sees which lane you took.</p>'}
+    ${roadTiles(me.role, me.road, sel)}
+    ${sp ? `<div class="road-detail"><div class="row between" style="flex-wrap:nowrap"><h4>${sp.name}</h4><span class="price-big">${rs(sp.cost)}</span></div><p class="small" style="margin:.25rem 0 .4rem">${sp.fx}</p>
+      ${me.road.owned.includes(sp.id) ? '<div class="tiny muted">Already built.</div>' : buyable ? dis({ h: [sp.fx], m: [`${rs(sp.cost)} counts against your return and has no value at the end.`, daysLeft <= 2 ? `Only ${daysLeft} market day${daysLeft > 1 ? 's' : ''} left for it to pay back.` : ''].filter(Boolean), u: [branchOf ? `Rivals will see you chose ${R.branches[branchOf].name}.` : 'How the rest of the season plays out.'] }) + `<button class="btn primary block" data-act="buy" data-b="${branchOf || ''}" ${me.cash < sp.cost ? 'disabled' : ''}>Build ${sp.name}</button>` : (me.upgradedToday ? '<div class="tiny muted">Come back tomorrow: one space a day.</div>' : game.day >= game.days ? '<div class="tiny muted">No building on the last day.</div>' : '<div class="tiny muted">Not the next space on your road yet.</div>')}</div>` : ''}
   </div>
   <div class="panel">${corners()}<h3>Rivals’ roads</h3>${rivalsRoads(ctx)}</div>
   ${readyBar(ctx)}</div>`;
@@ -426,7 +416,7 @@ export function hisaabView(ctx) {
 export function leaderboard(ctx, rows = ctx.game.board) {
   if (!rows) return '<div class="empty-note">Scores appear after the first Hisaab.</div>';
   const perch = ctx.game.bird?.perch;
-  return `<ol class="lb">${rows.map((r) => { const a = seatAv(ctx, r.seat); const s = ctx.room.seats[r.seat]; return `<li class="${r.seat === ctx.me?.seat ? 'me' : ''}"><span class="rk">${r.rank}</span>${avatarSVG(a, 40, { ring: ROLE_COL[r.role], k: 'lb' + r.seat })}<span class="who"><b>${esc(s.nick)} ${s.bot ? '🤖' : ''}${perch === r.seat ? `<span class="perch">${bird(26, 'hum')}</span>` : ''}</b><span class="muted">${roleName(r.role, a)}</span></span><span class="sc num">${r.score.toFixed(1)}</span></li>`; }).join('')}</ol>`;
+  return `<ol class="lb">${rows.map((r) => { const a = seatAv(ctx, r.seat); const s = ctx.room.seats[r.seat]; return `<li class="${r.seat === ctx.me?.seat ? 'me' : ''}"><span class="rk">${r.rank}</span>${avatarSVG(a, 40, { ring: ROLE_COL[r.role], k: 'lb' + r.seat })}<span class="who"><b><span class="nm">${esc(s.nick)}</span>${s.bot ? '<span class="bot-tag">bot</span>' : ''}${perch === r.seat ? `<span class="perch">${bird(26, 'hum')}</span>` : ''}</b><span class="muted">${roleName(r.role, a)}</span></span><span class="sc num">${r.score.toFixed(1)}</span></li>`; }).join('')}</ol>`;
 }
 
 // ---------- Audit night ----------
@@ -441,15 +431,15 @@ export function auditView(ctx) {
   }[a.ending];
   const beforeMap = Object.fromEntries(a.before.map((r) => [r.seat, r.rank]));
   return `<div class="night fade-in">
-    <h2>Hisaab-kitaab</h2><p style="text-align:center;color:#d8c9a6;margin:.2rem 0">The Night of the Ledger. Nathu’s puppets tell the old story while every grade chit is turned over by lantern light.</p>
+    <div class="night-head"><h2>Hisaab-kitaab</h2><p>The Night of the Ledger. Nathu’s puppets tell the old story while every grade chit is turned over by lantern light.</p></div>
     <div class="lanterns-row">${Array.from({ length: game.days }, (_, i) => lantern(true, i + 1 === game.peakDay, 22)).join('')}</div>
-    ${flips.length ? `<div class="chits">${flips.map((f, i) => `<div class="chit" style="animation-delay:${0.6 + i * 0.35}s"><div class="front">${f.decl}</div><div class="back"><span><b>${nick(ctx, f.seller)}</b><br>${f.qty} ${cname(f.comm)}<br>said ${f.decl}, was ${f.trueG}</span></div></div>`).join('')}</div>
-      <p style="text-align:center;font-size:.9rem">${a.flips.length} bluff${a.flips.length > 1 ? 's' : ''} escaped the jaanch and land tonight.</p>` : '<p style="text-align:center">Every chit turns over clean. Not a single grade was false.</p>'}
-    <div class="ending">${bird(110, a.ending === 'flies' ? 'silent' : 'sing')}<h2 style="font-size:1.6rem">${endingText[0]}</h2><p>${endingText[1]}</p><p class="tiny">Market trust ${Math.min(100, Math.round(a.trustScore))} of 100.</p></div>
-    <div class="panel">${corners()}<h3>The final ledger</h3><ol class="lb">${a.after.map((r) => { const s = ctx.room.seats[r.seat]; const moved = beforeMap[r.seat] - r.rank; const aw = Object.entries(a.awards).find(([, seat]) => seat === r.seat); return `<li class="${r.seat === ctx.me.seat ? 'me' : ''}"><span class="rk">${r.rank}</span>${avatarSVG(seatAv(ctx, r.seat), 40, { ring: ROLE_COL[r.role], k: 'au' + r.seat })}<span class="who"><b>${esc(s.nick)} ${s.bot ? '🤖' : ''} ${r.seat === a.champion ? bird(24, 'sing') : ''}</b><span class="muted">${roleName(r.role, seatAv(ctx, r.seat))} ${moved > 0 ? `<b class="up">▲${moved}</b>` : moved < 0 ? `<b class="dn">▼${-moved}</b>` : ''}</span>${aw ? `<span class="feather-award">${featherSVG()} ${{ K: 'Best Kisan', D: 'Best Dukaandaar', G: 'Smartest Grahak', M: roleName('M', seatAv(ctx, r.seat)).replace('Mandi', 'Best Mandi') }[aw[0]]}</span>` : ''}</span><span class="sc num">${r.score.toFixed(1)}</span></li>`; }).join('')}</ol></div>
+    ${flips.length ? `<div class="chits">${flips.map((f, i) => `<div class="chit" style="animation-delay:${0.6 + i * 0.35}s"><div class="front">${f.decl}</div><div class="back"><span class="who">${nick(ctx, f.seller)}</span><span class="what">${produce(f.comm, 28)}${f.qty} ${cname(f.comm)}</span><span class="verdict">${grade(f.decl, 'said')} <span>was</span> ${grade(f.trueG)}</span></div></div>`).join('')}</div>
+      <p class="bird-caption">${a.flips.length} bluff${a.flips.length > 1 ? 's' : ''} slipped past the jaanch and land tonight.</p>` : '<p class="bird-caption">Every chit turns over clean. Not a single grade was false.</p>'}
+    <div class="ending">${bird(130, a.ending === 'flies' ? 'silent' : 'sing')}<h2>${endingText[0]}</h2><p>${endingText[1]}</p><p class="tiny">Market trust ${Math.min(100, Math.round(a.trustScore))} of 100.</p></div>
+    <div class="panel">${corners()}<h3>The final ledger</h3><ol class="lb">${a.after.map((r) => { const s = ctx.room.seats[r.seat]; const moved = beforeMap[r.seat] - r.rank; const aw = Object.entries(a.awards).find(([, seat]) => seat === r.seat); return `<li class="${r.seat === ctx.me.seat ? 'me' : ''}"><span class="rk">${r.rank}</span>${avatarSVG(seatAv(ctx, r.seat), 40, { ring: ROLE_COL[r.role] })}<span class="who"><b><span class="nm">${esc(s.nick)}</span>${s.bot ? '<span class="bot-tag">bot</span>' : ''}${r.seat === a.champion ? `<span class="perch">${bird(26, 'sing')}</span>` : ''}</b><span class="muted">${roleName(r.role, seatAv(ctx, r.seat))} ${moved > 0 ? `<b class="up">▲${moved}</b>` : moved < 0 ? `<b class="dn">▼${-moved}</b>` : ''}</span>${aw ? `<span class="feather-award">${featherSVG()} ${{ K: 'Best Kisan', D: 'Best Dukaandaar', G: 'Smartest Grahak', M: roleName('M', seatAv(ctx, r.seat)).replace('Mandi', 'Best Mandi') }[aw[0]]}</span>` : ''}</span><span class="sc num">${r.score.toFixed(1)}</span></li>`; }).join('')}</ol></div>
   </div>`;
 }
-export function featherSVG() { return `<svg viewBox="0 0 20 20" width="16" height="16"><path d="M10 1 C16 6 15 13 10 19 C5 13 4 6 10 1Z" fill="#f2c94c" stroke="#2b1a10"/><path d="M10 3 V18" stroke="#2b1a10" stroke-width=".8"/></svg>`; }
+export function featherSVG() { return `<img src="img/ui/feather.webp" alt="" width="16" height="16" style="vertical-align:middle">`; }
 
 // ---------- Mandi Report ----------
 export function reportView(ctx) {

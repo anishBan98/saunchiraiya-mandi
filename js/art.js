@@ -1,4 +1,5 @@
-// Hand-built SVG art for Saunchiraiya Mandi. Ink outlines, flat storybook colour, no stock icons.
+// Art for Saunchiraiya Mandi: painted portraits, card medallions and carved symbols from the game's art,
+// plus hand-built SVG for the sparrow, the skyline and small ornaments.
 const INK = '#2b1a10';
 
 export const PAL = {
@@ -8,7 +9,7 @@ export const PAL = {
 export const ROLE_COL = { K: '#3f7a35', D: '#24438f', G: '#d9771a', M: '#7a1f2b' };
 
 // ---------- Avatars ----------
-export function avatarSVG(a, size = 64, opts = {}) {
+function avatarSVGOld(a, size = 64, opts = {}) {
   if (!a) return '';
   const id = 'av' + a.id + (opts.k || '');
   const ring = opts.ring || PAL.gold;
@@ -88,7 +89,7 @@ function dots(cx, cy, r) {
 }
 
 // ---------- Role emblems ----------
-export function emblem(role, size = 28, col) {
+function emblemOld(role, size = 28, col) {
   const c = col || ROLE_COL[role];
   const g = {
     K: `<path d="M20 36 V18" stroke="${INK}" stroke-width="2"/><g fill="${PAL.gold2}" stroke="${INK}" stroke-width="1.4">
@@ -109,7 +110,7 @@ export function emblem(role, size = 28, col) {
 }
 
 // ---------- Produce ----------
-export function produce(c, size = 30) {
+function produceOld(c, size = 30) {
   const g = {
     tomato: `<circle cx="20" cy="23" r="12" fill="#d63c2f" stroke="${INK}" stroke-width="1.8"/><path d="M14 18 q3 -3 6 0" stroke="#fff" stroke-width="1.5" fill="none" opacity=".6"/>
       <path d="M20 12 l-5 -2 l3 4 l-5 1 l5 2 l2 -1 l2 1 l5 -2 l-5 -1 l3 -4 l-5 2Z" fill="#3f8a3a" stroke="${INK}" stroke-width="1.1"/>`,
@@ -133,22 +134,27 @@ export function produce(c, size = 30) {
 }
 
 // ---------- The golden sparrow ----------
+// A gilt sparrow cut like the wordmark's: one silhouette, metal gradients, a raised wing that beats.
+let birdN = 0;
 export function bird(size = 60, mood = 'sing', extra = '') {
-  const glow = mood === 'silent' ? '#9c8b62' : PAL.gold2;
-  const body = mood === 'silent' ? '#b39b5e' : '#f0b429';
-  return `<svg class="bird bird-${mood} ${extra}" viewBox="0 0 80 60" width="${size}" height="${size * 0.75}" aria-label="The Saunchiraiya">
-    <defs><radialGradient id="bg-${mood}" cx="50%" cy="50%" r="50%"><stop offset="0" stop-color="${glow}" stop-opacity=".7"/><stop offset="1" stop-color="${glow}" stop-opacity="0"/></radialGradient></defs>
-    ${mood !== 'silent' ? `<ellipse class="halo" cx="40" cy="32" rx="38" ry="28" fill="url(#bg-${mood})"/>` : ''}
-    <g class="wing wing-back"><path d="M38 28 C30 10 14 6 6 12 C14 16 18 22 22 28 C26 30 32 31 38 30Z" fill="#d18f12" stroke="${INK}" stroke-width="1.6"/></g>
-    <path d="M22 36 C22 26 34 22 44 24 C52 25 58 30 58 36 C58 44 48 48 38 47 L24 52 L28 45 C24 43 22 40 22 36Z" fill="${body}" stroke="${INK}" stroke-width="1.8"/>
-    <path d="M14 46 L26 42 L24 50Z" fill="#c47f0e" stroke="${INK}" stroke-width="1.4"/>
-    <circle cx="55" cy="28" r="9" fill="${body}" stroke="${INK}" stroke-width="1.8"/>
-    <path d="M63 27 L72 29 L63 32Z" fill="#e8862a" stroke="${INK}" stroke-width="1.4"/>
-    <circle cx="57" cy="26.5" r="2" fill="${INK}"/><circle cx="57.6" cy="25.9" r=".6" fill="#fff"/>
-    <path d="M50 21 C52 16 55 15 57 19" stroke="${INK}" stroke-width="1.4" fill="#e8a317"/>
-    <g class="wing wing-front"><path d="M40 32 C34 14 20 8 10 14 C18 18 22 24 26 30 C30 34 36 35 40 34Z" fill="#f6c343" stroke="${INK}" stroke-width="1.6"/>
-      <path d="M36 30 C32 22 26 18 18 16 M32 32 C28 26 24 22 16 20" stroke="#c47f0e" stroke-width="1.2" fill="none"/></g>
-    ${mood === 'sing' ? `<g class="notes" fill="${INK}"><path d="M70 12 v-8 l5 -1 v7" stroke="${INK}" stroke-width="1.2" fill="none"/><circle cx="69" cy="12" r="1.8"/><circle cx="74" cy="11" r="1.8"/></g>` : ''}
+  const id = 'sp' + (birdN++);
+  const dull = mood === 'silent';
+  const g = dull ? ['#d8c9a6', '#9d8a63', '#5e4d32', '#3b2f1f'] : ['#fff6cf', '#f4c95a', '#c7871d', '#6e420a'];
+  const line = dull ? '#2a2016' : '#3a0a12';
+  return `<svg class="bird bird-${mood} ${extra}" viewBox="0 0 100 76" width="${size}" height="${Math.round(size * 0.76)}" role="img" aria-label="The Saunchiraiya">
+    <defs>
+      <linearGradient id="${id}b" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${g[0]}"/><stop offset=".35" stop-color="${g[1]}"/><stop offset=".72" stop-color="${g[2]}"/><stop offset="1" stop-color="${g[3]}"/></linearGradient>
+      <linearGradient id="${id}w" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="${g[0]}"/><stop offset=".5" stop-color="${g[1]}"/><stop offset="1" stop-color="${g[2]}"/></linearGradient>
+      <radialGradient id="${id}h" cx="50%" cy="50%" r="50%"><stop offset="0" stop-color="#ffd772" stop-opacity=".75"/><stop offset=".55" stop-color="#ffb43a" stop-opacity=".18"/><stop offset="1" stop-color="#ffb43a" stop-opacity="0"/></radialGradient>
+    </defs>
+    ${dull ? '' : `<ellipse class="halo" cx="52" cy="40" rx="48" ry="36" fill="url(#${id}h)"/>`}
+    <g class="perch-legs" stroke="${line}" stroke-width="2.2" stroke-linecap="round"><path d="M50 60 L47 70 M47 70 h-5 M47 70 h4"/><path d="M60 59 L60 70 M60 70 h-5 M60 70 h4"/></g>
+    <path d="M22 52 C24 36 38 27 54 27 C59 19 68 16 76 19 C81 21 85 26 86 31 L97 33 L86 37 C85 49 75 59 59 61 C47 63 35 61 28 57 L6 66 L15 55 Z" fill="url(#${id}b)" stroke="${line}" stroke-width="2.4" stroke-linejoin="round"/>
+    <path d="M36 54 C46 58 60 58 72 50" stroke="${g[0]}" stroke-opacity=".55" stroke-width="2" fill="none" stroke-linecap="round"/>
+    <g class="wing wing-front"><path d="M38 44 C44 24 62 11 80 10 C72 22 64 38 46 52 Z" fill="url(#${id}w)" stroke="${line}" stroke-width="2.2" stroke-linejoin="round"/>
+      <path d="M48 44 C54 34 62 25 72 18 M44 48 C50 40 56 33 64 27" stroke="${g[2]}" stroke-width="1.4" fill="none" stroke-linecap="round"/></g>
+    <circle cx="77" cy="27" r="2.6" fill="${line}"/><circle cx="77.8" cy="26.2" r=".8" fill="#fff"/>
+    ${mood === 'sing' ? `<g class="notes" fill="#ffe7a0" stroke="#3a0a12" stroke-width=".8"><path d="M88 14 v-9 l6 -1.5 v8" fill="none" stroke="#ffe7a0" stroke-width="1.6"/><circle cx="86.5" cy="14" r="2.2"/><circle cx="92.5" cy="12.5" r="2.2"/></g>` : ''}
   </svg>`;
 }
 
@@ -260,3 +266,39 @@ export function curtainSVG(side) {
     <path d="M0 290 ${Array.from({ length: 10 }, (_, i) => `q5 10 10 0`).join(' ')}" stroke="#d9a52b" stroke-width="4" fill="none"/>
   </svg>`;
 }
+
+// ---------- Painted pieces (images from the game's own art) ----------
+const IMG = 'img/';
+// A painted bust in a gilt medallion. Signature kept from the SVG version.
+export function avatarSVG(a, size = 64, opts = {}) {
+  if (!a) return '';
+  const ring = opts.ring || '';
+  return `<span class="medal${opts.cls ? ' ' + opts.cls : ''}" style="--s:${size}px${ring ? `;--ring:${ring}` : ''}"><img src="${IMG}cast/${a.id}.webp" alt="" width="${size}" height="${size}" loading="lazy" decoding="async" draggable="false"></span>`;
+}
+// The role's card-back motif as a round medallion: sheaf, bazaar arch, purse, scales.
+export function emblem(role, size = 28) {
+  return `<span class="emb" style="--s:${size}px"><img src="${IMG}emblem/${role}.webp" alt="" width="${size}" height="${size}" decoding="async" draggable="false"></span>`;
+}
+export function produce(c, size = 30) {
+  return `<img class="produce" src="${IMG}produce/${c}.webp" alt="" width="${size}" height="${size}" decoding="async" draggable="false">`;
+}
+export function cardBack(role, cls = '') { return `<img class="cardback ${cls}" src="${IMG}cards/${role}.webp" alt="" decoding="async" draggable="false">`; }
+export function stone(name, size = 56) { return `<img class="stone" src="${IMG}sym/${name}.webp" alt="" width="${size}" height="${size}" decoding="async" draggable="false">`; }
+export function uiIcon(name, size = 28) { return `<img class="uic" src="${IMG}ui/${name}.webp" alt="" width="${size}" height="${size}" decoding="async" draggable="false">`; }
+export function towerImg(h = 180) { return `<img class="tower-img" src="${IMG}tower.webp" alt="The Ghanta Ghar" height="${h}" decoding="async" draggable="false">`; }
+
+// Each road space gets the carved symbol that says what it does.
+export const SPACE_STONE = {
+  seed: 'seed', inputs: 'cost', certified: 'scales', shade: 'cold', plot: 'crates', truck: 'cost', yard: 'crates', portfolio2: 'seed',
+  pass: 'cost', cold1: 'cold', cold2: 'cold', freshg: 'scales', shed1: 'crates', shed2: 'crates', stall2: 'crowd', loyalty: 'deal',
+  ration: 'crates', fridge: 'cold', weekly: 'crates', family: 'deal', watcher: 'eye', round2: 'cost', tester: 'scales', festival: 'lanterns',
+  vigil: 'eye', gcold: 'cold', gext: 'crates', gcounter: 'deal', roads: 'cost', sheds: 'crowd', pcold: 'cold', lab: 'eye',
+};
+
+// Where each trade's road runs on the painted board, as % of the board image. Six stops: start, entry, three spaces, final.
+export const BOARD_PATH = {
+  K: [[19.9, 34.9], [31.8, 42.6], [32.5, 50.2], [40.1, 59.4], [53.5, 63.5], [65.4, 57.4]],
+  D: [[31.8, 61.3], [36.8, 64.3], [44.8, 68.3], [53.1, 69.6], [69.0, 54.9], [72.3, 46.6]],
+  G: [[32.5, 69.6], [45.2, 75.1], [54.6, 75.4], [67.2, 70.8], [73.3, 72.5], [75.9, 66.2]],
+  M: [[21.7, 40.8], [27.5, 47.2], [24.9, 55.4], [33.2, 75.0], [48.4, 82.1], [66.5, 77.8]],
+};
