@@ -1,0 +1,17 @@
+{
+  "name": "saunchiraiya-mandi",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Saunchiraiya Mandi: a multiplayer browser strategy game set in a present-day Rajasthan-Awadh mandi",
+  "scripts": {
+    "dev": "node server/dev.js",
+    "start": "node server/dev.js",
+    "sim": "node scripts/sim.js",
+    "test": "node scripts/test-flow.js"
+  },
+  "engines": {
+    "node": ">=18"
+  },
+  "dependencies": {}
+}
