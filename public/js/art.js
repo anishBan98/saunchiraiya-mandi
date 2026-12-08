@@ -237,7 +237,7 @@ export function lantern(lit, peak, size = 18) {
   </svg>`;
 }
 
-export function seal(size = 38, text = '✓') {
+export function seal(size = 38, text = 'स') {
   return `<svg class="seal" viewBox="0 0 40 40" width="${size}" height="${size}" aria-hidden="true">
     <path d="M20 2 C26 3 30 2 33 7 C38 10 37 15 38 20 C37 26 39 30 34 34 C30 38 25 37 20 38 C14 37 10 39 6 34 C2 30 3 25 2 20 C3 14 1 10 6 6 C10 2 15 3 20 2Z" fill="#a4161a" stroke="#5c0b0e" stroke-width="1.2"/>
     <circle cx="20" cy="20" r="12" fill="none" stroke="#f2b8a0" stroke-width="1" stroke-dasharray="2 2"/>

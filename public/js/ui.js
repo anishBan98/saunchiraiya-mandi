@@ -36,7 +36,7 @@ export function seg(bind, val, opts, disabledFn = () => false) {
 }
 
 export function dis({ h = [], m = [], u = [] }, open = true) {
-  const b = `<div class="dis">${h.slice(0, 2).map((t) => `<div class="h"><i>✓</i><span>${t}</span></div>`).join('')}${m.slice(0, 2).map((t) => `<div class="m"><i>✕</i><span>${t}</span></div>`).join('')}${u.slice(0, 2).map((t) => `<div class="u"><i>?</i><span>${t}</span></div>`).join('')}</div>`;
+  const b = `<div class="dis">${h.slice(0, 2).map((t) => `<div class="h"><i lang="hi">लाभ</i><span>${t}</span></div>`).join('')}${m.slice(0, 2).map((t) => `<div class="m"><i lang="hi">घाटा</i><span>${t}</span></div>`).join('')}${u.slice(0, 2).map((t) => `<div class="u"><i lang="hi">पता?</i><span>${t}</span></div>`).join('')}</div>`;
   return open ? b : `<details class="dis-wrap"><summary>Weigh it up</summary>${b}</details>`;
 }
 

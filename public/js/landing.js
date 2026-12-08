@@ -101,7 +101,7 @@ export function landingView({ saved, soundBtn }) {
   <section class="st st-night" data-sec="6" data-steps="7">
     <div class="st-pin">
       <p class="st-kick">Hisaab-kitaab ki raat</p>
-      <div class="nt-chits">${chits.map(([c, said, tru], i) => `<div class="nc ${said === tru ? 'ok' : 'bad'}" style="--k:${i}"><div class="nc-in"><div class="nc-b"><img src="img/motif/hisaab.webp" alt=""></div><div class="nc-f">${produce(c, 40)}${grade(said)}<i>${said === tru ? '✓' : '✗ ' + tru}</i></div></div></div>`).join('')}</div>
+      <div class="nt-chits">${chits.map(([c, said, tru], i) => `<div class="nc ${said === tru ? 'ok' : 'bad'}" style="--k:${i}"><div class="nc-in"><div class="nc-b"><img src="img/motif/hisaab.webp" alt=""></div><div class="nc-f">${produce(c, 40)}${grade(said)}${said === tru ? '<i class="ink ok">Khara</i>' : `<i class="ink bad">Khota<small>asli ${tru}</small></i>`}</div></div></div>`).join('')}</div>
       <div class="nt-bird">${bird(150, 'sing')}<i class="nt-glow"></i></div>
       <div class="nt-arrive">${flyingBird(120)}</div>
       <p class="st-line n-l1"><span>On the last night, every chit is turned.</span></p>
