@@ -460,6 +460,6 @@ export function reportView(ctx) {
     <div class="panel">${corners()}<h3>Three moments</h3>${mm.lines.map((l) => `<p class="small"><b>${l.k}.</b> ${esc(l.t)}</p>`).join('')}</div>
     <div class="panel">${corners()}<h3>Things to think about next time</h3>${mm.hints.map((h) => `<p class="small">${esc(h)}</p>`).join('')}</div>
     <div class="panel">${corners()}<h3>Final leaderboard</h3>${leaderboard(ctx, a.after)}</div>
-    <div class="row" style="justify-content:center;gap:.6rem;margin-bottom:1rem"><button class="btn gold" data-act="share">Share the Samachar</button><button class="btn primary" data-act="home">Play again</button></div>
+    <div class="row" style="justify-content:center;gap:.6rem;margin-bottom:1rem"><button class="btn gold" data-act="share">Share the Samachar</button><button class="btn primary" data-act="leave">Play again</button></div>
   </div>`;
 }

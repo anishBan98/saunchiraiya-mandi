@@ -21,32 +21,56 @@ const key = (c) => 'room:' + c;
 export class GameError extends Error {}
 const fail = (m) => { throw new GameError(m); };
 
-async function load(code) {
-  const raw = await store.get(key(code));
+async function load(st, code) {
+  const raw = await st.get(key(code));
   if (!raw) return null;
   const r = typeof raw === 'string' ? JSON.parse(raw) : raw;
   if (r.match) r.match = Match.from(r.match);
   return r;
 }
-async function save(r) { r.version = (r.version || 0) + 1; await store.set(key(r.code), JSON.stringify(r), TTL); }
+export const MAX_ROOMS = 50;      // rooms open at once; 4-character codes give ~920k combinations, the cap is about load
+const ACTIVE_MS = 3 * 60e3;      // a room nobody has touched for 3 minutes no longer holds a slot
+function summary(r, now) {
+  const host = r.seats[hostIndex(r, now)];
+  return { code: r.code, state: r.state, size: r.size, days: r.days, pace: r.pace, filled: r.seats.length,
+    humans: r.seats.filter((x) => !x.isBot).length, host: host ? host.nick : '', avatar: host ? host.avatar : '', touched: now, created: r.created };
+}
+const live = (x, now) => x && ['lobby', 'game'].includes(x.state) && now - (x.touched || 0) < ACTIVE_MS;
+async function save(st, r, now = Date.now()) {
+  r.version = (r.version || 0) + 1;
+  await st.set(key(r.code), JSON.stringify(r), TTL);
+  if (st.idxPut && !r.practice) await st.idxPut(r.code, summary(r, now), TTL).catch(() => {});
+}
+async function drop(st, code) { await st.del(key(code)); if (st.idxDel) await st.idxDel(code).catch(() => {}); }
+export async function openRooms(st = store, now = Date.now()) {
+  const all = st.idxAll ? await st.idxAll() : [];
+  const alive = all.filter((x) => live(x, now));
+  return { t: 'rooms', now, max: MAX_ROOMS, active: alive.length,
+    open: alive.filter((x) => x.state === 'lobby' && x.filled < x.size).sort((a, b) => b.touched - a.touched).slice(0, 30)
+      .map((x) => ({ code: String(x.code).slice(0, 4), host: clean(x.host), avatar: AVATARS.some((a) => a.id === x.avatar) ? x.avatar : AVATARS[0].id, filled: +x.filled || 0, size: +x.size || 4, days: +x.days || 6, pace: ['brisk', 'standard', 'relaxed'].includes(x.pace) ? x.pace : 'standard' })) };
+}
 
-async function withLock(code, fn) {
-  const id = tok();
-  for (let i = 0; i < 40; i++) {
-    if (await store.setNX('lock:' + code, id, 5000)) {
-      try { return await fn(); } finally { await store.del('lock:' + code); }
+async function withLock(st, code, fn, holder) {
+  const id = (holder ? holder + '-' : '') + tok();
+  const t0 = Date.now();
+  while (Date.now() - t0 < 9000) {
+    const got = st.lock ? await st.lock(code, id) : await st.setNX('lock:' + code, id, 5000);
+    if (got === true || got?.acquired) {
+      try { return await fn(); } finally { if (st.unlock) await st.unlock(code, id).catch(() => {}); else await st.del('lock:' + code); }
     }
-    await new Promise((res) => setTimeout(res, 60 + Math.random() * 60));
+    const wait = got?.expiresAt ? Math.min(1500, Math.max(40, Date.parse(got.expiresAt) - Date.now())) : 60;
+    await new Promise((res) => setTimeout(res, wait + Math.random() * 80));
   }
   fail('The mandi is busy. Try again.');
 }
 
-async function newCode() {
+async function newCode(st) {
   for (let i = 0; i < 60; i++) {
     let c = ''; for (let j = 0; j < 4; j++) c += ALPHA[crypto.randomInt(ALPHA.length)];
     if (BLOCKED.some((w) => c.includes(w))) continue;
-    if (await store.get(key(c))) continue;
-    if (await store.get('rest:' + c)) continue;
+    const old = await st.get(key(c));
+    if (old) { let o = null; try { o = typeof old === 'string' ? JSON.parse(old) : old; } catch { /* unreadable: treat as taken */ } if (!o || !['done', 'void'].includes(o.state)) continue; }
+    if (await st.get('rest:' + c)) continue;
     return c;
   }
   fail('No room codes free right now.');
@@ -172,7 +196,7 @@ function claim(r, seat, client, now) {
 }
 
 // ---------- Request handler ----------
-export async function handle(body) {
+export async function handle(body, st = store) {
   const now = Date.now();
   const op = body.op;
   const code = String(body.code || '').toUpperCase().trim().slice(0, 4);
@@ -183,16 +207,21 @@ export async function handle(body) {
     const size = [4, 5, 6].includes(+body.size) ? +body.size : 4;
     const days = [1, 3, 6].includes(+body.days) ? +body.days : 6;
     const pace = ['brisk', 'standard', 'relaxed'].includes(body.pace) ? body.pace : 'standard';
-    const c = await newCode();
-    const r = { code: c, size, days, pace, state: 'lobby', created: now, version: 0, seats: [], endVotes: [], match: null };
+    if (!body.practice && st.idxAll) {
+      const { active } = await openRooms(st, now);
+      if (active >= MAX_ROOMS) fail(`All ${MAX_ROOMS} mandi rooms are full right now. Join an open room, try again in a few minutes, or play with bots.`);
+    }
+    const c = await newCode(st);
+    const r = { code: c, size, days, pace, state: 'lobby', created: now, version: 0, seats: [], endVotes: [], match: null, practice: !!body.practice };
     const seat = makeSeat(nick, AVATARS.some((a) => a.id === body.avatar) ? body.avatar : AVATARS[0].id, false, null, now);
     seat.client = client; r.seats.push(seat);
-    await save(r);
+    await save(st, r);
     return view(r, 0, now);
   }
 
+  if (op === 'rooms') return openRooms(st, now);
   if (op === 'peek') {
-    const r = await load(code);
+    const r = await load(st, code);
     return { t: 'peek', code, exists: !!r, state: r?.state, size: r?.size, filled: r?.seats.length, days: r?.days };
   }
 
@@ -200,14 +229,15 @@ export async function handle(body) {
 
   // Fast path for polls: read without the lock when nothing needs doing.
   if (op === 'poll') {
-    const r = await load(code); if (!r) return { t: 'gone' };
+    const r = await load(st, code); if (!r) return (await st.get('rest:' + code)) === 'closed' ? { t: 'gone', msg: 'The host closed the room.' } : { t: 'gone' };
+    if (!r.seats.some((x) => x.token === body.token)) return { t: 'gone' };
     const seat = seatOf(r, body.token);
     if (r.seats[seat].client && client && r.seats[seat].client !== client && now - r.seats[seat].lastSeen < AWAY_MS) return { t: 'kicked', msg: 'This seat is open on another device.' };
     if (!needsTick(r, seat, now)) return +body.v === r.version ? { t: 'same', v: r.version, now, deadline: r.deadline } : view(r, seat, now);
   }
 
-  return withLock(code, async () => {
-    const r = await load(code); if (!r) return op === 'poll' || op === 'resume' ? { t: 'gone' } : fail(`No room with code ${code}. Check the letters?`);
+  return withLock(st, code, async () => {
+    const r = await load(st, code); if (!r) return op === 'poll' || op === 'resume' ? { t: 'gone' } : fail(`No room with code ${code}. Check the letters?`);
     let changed = tick(r, now);
     let seat = null;
     const out = (extra) => ({ ...view(r, seat, now), ...extra });
@@ -230,7 +260,7 @@ export async function handle(body) {
           if (s.pinLocked) fail('Remote rejoin is locked for this seat. Use your original device.');
           if (!body.pin) return { t: 'needPin', code, nick };
           if (String(body.pin) !== s.pin) {
-            s.pinFails++; if (s.pinFails >= 5) s.pinLocked = true; await save(r);
+            s.pinFails++; if (s.pinFails >= 5) s.pinLocked = true; await save(st, r);
             fail(s.pinLocked ? 'Too many wrong PINs. Remote rejoin is locked for this seat.' : `Wrong PIN. ${5 - s.pinFails} tries left.`);
           }
           seat = same; claim(r, seat, client, now); changed = true; break;
@@ -241,8 +271,7 @@ export async function handle(body) {
         }
         if (r.seats.length >= r.size) fail('That room is full.');
         const avatar = AVATARS.some((a) => a.id === body.avatar) ? body.avatar : AVATARS[r.seats.length % AVATARS.length].id;
-        const st = makeSeat(nick, avatar, false, null, now); st.client = client; r.seats.push(st); seat = r.seats.length - 1;
-        if (r.seats.length === r.size) r.startAt = now + 4000;
+        const ns = makeSeat(nick, avatar, false, null, now); ns.client = client; r.seats.push(ns); seat = r.seats.length - 1;
         changed = true; break;
       }
       default: {
@@ -255,15 +284,25 @@ export async function handle(body) {
           case 'avatar': if (r.state === 'lobby' && AVATARS.some((a) => a.id === body.avatar)) s.avatar = body.avatar; break;
           case 'bots':
             if (r.state !== 'lobby' || !host) fail('Only the host can call in bots.');
-            fillBots(r); r.startAt = now + 4000; break;
+            fillBots(r); break;
+          case 'start':
+            if (r.state !== 'lobby' || !host) fail('Only the host can start the game.');
+            if (body.fill) fillBots(r);
+            if (r.seats.length < r.size) fail(`${r.size - r.seats.length} seat${r.size - r.seats.length > 1 ? 's are' : ' is'} still empty. Wait for friends or seat bots.`);
+            r.startAt = now + 3000; break;
+          case 'close':
+            if (!host) fail('Only the host can close the room.');
+            await drop(st, r.code); await st.set('rest:' + r.code, 'closed', 120); return { t: 'closed' };
           case 'kick': {
             if (r.state !== 'lobby' || !host) fail('Only the host can remove players, and only before the start.');
             const i = +body.seat; if (i === seat || !r.seats[i]) break;
             r.seats.splice(i, 1); r.startAt = null; seat = r.seats.findIndex((x) => x.token === body.token); break;
           }
           case 'leave':
-            if (r.state === 'lobby') { r.seats.splice(seat, 1); r.startAt = null; await (r.seats.some((x) => !x.isBot) ? save(r) : store.del(key(r.code))); return { t: 'left' }; }
-            s.left = true; s.lastSeen = 0; await save(r); return { t: 'left' };
+            if (r.state === 'lobby') { r.seats.splice(seat, 1); r.startAt = null; await (r.seats.some((x) => !x.isBot) ? save(st, r) : drop(st, r.code)); return { t: 'left' }; }
+            s.left = true; s.lastSeen = 0;
+            if (!r.seats.some((x) => !x.isBot && !x.left)) { await drop(st, r.code); return { t: 'left' }; }
+            await save(st, r); return { t: 'left' };
           case 'endVote': {
             if (r.state !== 'game') break;
             r.endVotes ||= [];
@@ -275,7 +314,7 @@ export async function handle(body) {
           case 'act': {
             if (r.state !== 'game') fail('The game is not running.');
             const res = r.match.act(seat, body.a || {});
-            if (res.err) { await save(r); fail(res.err); }
+            if (res.err) { await save(st, r); fail(res.err); }
             // An action can make everyone ready: let the clock run straight away.
             tick(r, now);
             break;
@@ -285,8 +324,8 @@ export async function handle(body) {
         changed = true;
       }
     }
-    if (r.state === 'lobby' && now - r.created > LOBBY_MAX) { await store.del(key(r.code)); await store.set('rest:' + r.code, '1', 1800); return { t: 'gone' }; }
-    if (changed) await save(r);
+    if (r.state === 'lobby' && now - r.created > LOBBY_MAX) { await drop(st, r.code); await st.set('rest:' + r.code, '1', 1800); return { t: 'gone' }; }
+    if (changed) await save(st, r);
     return out();
   });
 }

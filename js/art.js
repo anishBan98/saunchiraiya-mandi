@@ -135,7 +135,7 @@ function produceOld(c, size = 30) {
 
 // ---------- The golden sparrow ----------
 // A cast-gold sparrow, sculpted and rendered in Blender (img/bird-*.webp). Width in CSS px.
-const BIRD_H = { sing: 0.70, hum: 0.575, silent: 0.56 };
+const BIRD_H = { sing: 0.70, hum: 0.573, silent: 0.554 };
 export function bird(size = 60, mood = 'sing', extra = '') {
   const m = BIRD_H[mood] ? mood : 'hum';
   return `<span class="bird bird-${m} ${extra}" style="--bw:${size}px" role="img" aria-label="The Saunchiraiya"><img src="img/bird-${m}.webp" alt="" width="${size}" height="${Math.round(size * BIRD_H[m])}" decoding="async" draggable="false">${m === 'sing' ? '<i class="note n1">♪</i><i class="note n2">♫</i>' : ''}</span>`;
